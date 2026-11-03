@@ -5,30 +5,36 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Loader2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
-import { VISIT_SLOTS, VISIT_WINDOW_DAYS, formatVisitDate, isSlotPast, upcomingVisitDays, type VisitClock, type VisitSlotId } from "../application/visit-dates";
+import { useActiveVisit } from "../application/active-visit";
+import { VISIT_REQUIRED_DAYS, VISIT_SLOTS, formatVisitDate, upcomingVisitDays, type AvailableSlots, type VisitClock, type VisitSlotId } from "../application/visit-dates";
 
-type Props = { listingId: string; slug: string; clock: VisitClock };
+type Props = { listingId: string; slug: string; clock: VisitClock; available: AvailableSlots };
 
 // Selected day (ISO date) → chosen slot, or null while the student has not picked one yet.
 type Choices = Record<string, VisitSlotId | null>;
 
-export function VisitRequestForm({ listingId, slug, clock }: Props) {
+export function VisitRequestForm({ listingId, slug, clock, available }: Props) {
   const router = useRouter();
   const days = useMemo(() => upcomingVisitDays(clock.today), [clock.today]);
+  const activeVisit = useActiveVisit(listingId);
   const [choices, setChoices] = useState<Choices>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; needsAccount?: boolean } | null>(null);
 
+  // Fewer free days than required: the student proposes all of them.
+  const requiredDays = Math.min(VISIT_REQUIRED_DAYS, days.filter((day) => available[day.iso]?.length).length);
   const selected = Object.keys(choices).sort();
   const missingSlots = selected.filter((iso) => !choices[iso]).length;
-  const ready = selected.length > 0 && missingSlots === 0;
+  const missingDays = requiredDays - selected.length;
+  const alreadyRequested = activeVisit === "requested";
+  const ready = !alreadyRequested && requiredDays > 0 && missingDays === 0 && missingSlots === 0;
 
   function toggleDay(iso: string) {
     setFeedback(null);
     setChoices((current) => {
       const next = { ...current };
       if (iso in next) delete next[iso];
-      else next[iso] = null;
+      else if (Object.keys(next).length < requiredDays) next[iso] = null;
       return next;
     });
   }
@@ -71,7 +77,7 @@ export function VisitRequestForm({ listingId, slug, clock }: Props) {
         slot_end: proposals[0].end,
       } as never);
       if (error) {
-        const known = ["visites actives", "jours", "créneau", "Créneau", "dates", "disponible"].some((word) => error.message.includes(word));
+        const known = ["visites actives", "demande de visite en cours", "jours", "créneau", "Créneau", "dates", "disponible", "Choisis"].some((word) => error.message.includes(word));
         setFeedback({ message: known ? error.message : "Impossible d’envoyer ta demande. Réessaie dans un instant." });
         return;
       }
@@ -86,23 +92,29 @@ export function VisitRequestForm({ listingId, slug, clock }: Props) {
   return (
     <>
       <section className="visit-block" aria-labelledby="dates-title">
-        <h2 id="dates-title">Choisis tes jours disponibles <small>(1 à {VISIT_WINDOW_DAYS})</small></h2>
+        <h2 id="dates-title">Choisis tes jours disponibles <small>({selected.length}/{requiredDays})</small></h2>
         <div className="date-options" role="group" aria-labelledby="dates-title">
-          {days.map((day) => (
-            <button key={day.iso} type="button" className="date-option" aria-pressed={day.iso in choices} onClick={() => toggleDay(day.iso)}
-              aria-label={day.isToday ? `Aujourd’hui, ${formatVisitDate(day.iso)}` : formatVisitDate(day.iso)}>
-              <span>{day.day}</span>
-              <strong>{day.date}</strong>
-              <span>{day.month}</span>
-            </button>
-          ))}
+          {days.map((day) => {
+            const full = !available[day.iso]?.length;
+            return (
+              <button key={day.iso} type="button" className="date-option" aria-pressed={day.iso in choices} onClick={() => toggleDay(day.iso)}
+                disabled={full || (!(day.iso in choices) && missingDays === 0)} data-full={full || undefined}
+                aria-label={`${day.isToday ? `Aujourd’hui, ${formatVisitDate(day.iso)}` : formatVisitDate(day.iso)}${full ? " — complet" : ""}`}>
+                <span>{day.day}</span>
+                <strong>{day.date}</strong>
+                <span>{full ? "COMPLET" : day.month}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
       <section className="choices-card" aria-labelledby="choices-title" aria-live="polite">
         <h2 id="choices-title">Un créneau pour chaque jour</h2>
-        {selected.length === 0 ? (
-          <p className="choices-empty">Sélectionne au moins un jour ci-dessus.</p>
+        {requiredDays === 0 ? (
+          <p className="choices-empty">Aucun créneau libre pour ce logement dans les 7 prochains jours. Reviens bientôt : de nouveaux créneaux s’ouvrent chaque jour.</p>
+        ) : selected.length === 0 ? (
+          <p className="choices-empty">Sélectionne {requiredDays} jour{requiredDays > 1 ? "s" : ""} ci-dessus.</p>
         ) : (
           <ol className="day-slots">
             {selected.map((iso, index) => {
@@ -111,15 +123,12 @@ export function VisitRequestForm({ listingId, slug, clock }: Props) {
                 <li key={iso}>
                   <p id={titleId}><span>{index + 1}</span>{formatVisitDate(iso)}{!choices[iso] && <em>Choisis un créneau</em>}</p>
                   <div className="slot-options" role="radiogroup" aria-labelledby={titleId}>
-                    {VISIT_SLOTS.map((item) => {
-                      const past = isSlotPast(iso, item.id, clock);
-                      return (
-                        <button key={item.id} type="button" role="radio" aria-checked={choices[iso] === item.id} className="slot-option"
-                          disabled={past} onClick={() => chooseSlot(iso, item.id)}>
-                          {item.start} – {item.end}
-                        </button>
-                      );
-                    })}
+                    {VISIT_SLOTS.filter((item) => available[iso]?.includes(item.id)).map((item) => (
+                      <button key={item.id} type="button" role="radio" aria-checked={choices[iso] === item.id} className="slot-option"
+                        onClick={() => chooseSlot(iso, item.id)}>
+                        {item.start} – {item.end}
+                      </button>
+                    ))}
                   </div>
                 </li>
               );
@@ -133,6 +142,12 @@ export function VisitRequestForm({ listingId, slug, clock }: Props) {
         <p><strong>Confirmation manuelle</strong><span>Notre équipe retient une de tes dates. Le créneau final apparaîtra dans Mon logement.</span></p>
       </div>
 
+      {alreadyRequested && (
+        <p role="status" className="auth-feedback error visit-feedback">
+          Tu as déjà demandé une visite pour ce logement. <Link href="/mon-logement">Voir Mon logement</Link>
+        </p>
+      )}
+
       {feedback && (
         <p role="alert" className="auth-feedback error visit-feedback">
           {feedback.message} {feedback.needsAccount && <Link href="/auth">Créer mon compte</Link>}
@@ -141,11 +156,15 @@ export function VisitRequestForm({ listingId, slug, clock }: Props) {
 
       <button type="button" className="primary-button visit-submit" onClick={submit} disabled={!ready || isSubmitting}>
         {isSubmitting && <Loader2 className="spin-icon" size={18} aria-hidden="true" />}
-        {selected.length === 0
-          ? "Choisis au moins un jour"
+        {alreadyRequested
+          ? "Visite déjà demandée"
+          : requiredDays === 0
+          ? "Aucun créneau disponible"
+          : missingDays > 0
+          ? `Choisis encore ${missingDays} jour${missingDays > 1 ? "s" : ""}`
           : missingSlots > 0
             ? `Choisis encore ${missingSlots} créneau${missingSlots > 1 ? "x" : ""}`
-            : `Envoyer ${selected.length === 1 ? "ma disponibilité" : `mes ${selected.length} disponibilités`}`}
+            : `Envoyer mes ${requiredDays} disponibilité${requiredDays > 1 ? "s" : ""}`}
       </button>
     </>
   );

@@ -1,11 +1,14 @@
-export const VISIT_SLOTS = [
-  { id: "10:00-11:00", start: "10:00", end: "11:00" },
-  { id: "14:00-15:00", start: "14:00", end: "15:00" },
-  { id: "16:00-17:00", start: "16:00", end: "17:00" },
-  { id: "18:00-19:00", start: "18:00", end: "19:00" },
-] as const;
+// One-hour visit slots from 8:00 to 19:00 (same grid as the backoffice calendars).
+const pad = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
+export const VISIT_SLOTS = Array.from({ length: 11 }, (_, index) => {
+  const hour = 8 + index;
+  return { id: `${pad(hour)}-${pad(hour + 1)}`, start: pad(hour), end: pad(hour + 1), hour };
+});
 
-export type VisitSlotId = (typeof VISIT_SLOTS)[number]["id"];
+export type VisitSlotId = string;
+
+// ISO date → slot ids still free in the Nestora calendar AND the client's calendar.
+export type AvailableSlots = Record<string, VisitSlotId[]>;
 
 const DAY_SHORT = ["DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"];
 const DAY_LONG = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
@@ -22,6 +25,9 @@ function fromIso(iso: string) {
 }
 
 export const VISIT_WINDOW_DAYS = 7;
+// The student proposes this many days (one slot each), or every available day when fewer are free.
+// The database enforces the same rule.
+export const VISIT_REQUIRED_DAYS = 3;
 
 // Reference clock (Tunis): today's ISO date and minutes since midnight. Comes from the database,
 // never from the student's device, so a wrong device clock cannot offer days the database refuses.
@@ -60,6 +66,6 @@ export function formatVisitDate(iso: string) {
 }
 
 export function formatSlot(slotId: string) {
-  const slot = VISIT_SLOTS.find((item) => item.id === slotId);
-  return slot ? `${slot.start} – ${slot.end}` : slotId;
+  const [start, end] = slotId.split("-");
+  return start && end ? `${start} – ${end}` : slotId;
 }

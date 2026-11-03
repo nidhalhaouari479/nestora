@@ -8,6 +8,7 @@ import { HoldListingCard } from "./HoldListingCard";
 import { HoldStatusGate } from "./HoldStatusGate";
 import { InstantBookingSheet } from "./InstantBookingSheet";
 import { useHold } from "./useHold";
+import { VisitRequestButton } from "@/features/visits/presentation/VisitRequestButton";
 
 // P21 — Instant Booking or request a visit; P22A while the booking is saved.
 export function ConfirmChoice({ id }: { id: string }) {
@@ -68,7 +69,7 @@ export function ConfirmChoice({ id }: { id: string }) {
           <span className="choice-icon tone-teal"><CalendarDays size={24} aria-hidden="true" /></span>
           <p><strong>Request a visit</strong>Choisis tes jours disponibles. Notre équipe confirmera ensuite le rendez-vous.</p>
         </div>
-        <Link href={`/logements/${listing.slug}/visite`} className="secondary-button">Request a visit</Link>
+        <VisitRequestButton listingId={listing.id} slug={listing.slug} label="Request a visit" />
       </section>
 
       <div className="hold-warning tone-blue">

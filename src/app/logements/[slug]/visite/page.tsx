@@ -6,10 +6,12 @@ import { getListingBySlug } from "@/features/listings/infrastructure/listings-re
 import { currentPrice, formatPrice } from "@/features/listings/application/listing-format";
 import { VisitRequestForm } from "@/features/visits/presentation/VisitRequestForm";
 import { getVisitClock } from "@/features/visits/infrastructure/visit-clock";
+import { getAvailableSlots } from "@/features/visits/infrastructure/visit-availability";
 
 export default async function VisitRequestPage({ params }: PageProps<"/logements/[slug]/visite">) {
   const [listing, clock] = await Promise.all([getListingBySlug((await params).slug), getVisitClock()]);
   if (!listing) notFound();
+  const available = await getAvailableSlots(listing.id, clock);
   const photo = listing.photos[0];
 
   return (
@@ -22,7 +24,7 @@ export default async function VisitRequestPage({ params }: PageProps<"/logements
 
         <div className="visit-intro">
           <h1>Quand es-tu disponible cette semaine ?</h1>
-          <p>Choisis un ou plusieurs jours parmi les 7 prochains, avec un créneau pour chacun. Notre équipe retiendra la date finale.</p>
+          <p>Seuls les jours et créneaux encore libres des 7 prochains jours sont proposés. Choisis jusqu’à 3 jours, avec un créneau pour chacun : notre équipe retiendra la date finale.</p>
         </div>
 
         <section className="listing-summary" aria-label="Logement">
@@ -35,7 +37,7 @@ export default async function VisitRequestPage({ params }: PageProps<"/logements
           </div>
         </section>
 
-        <VisitRequestForm listingId={listing.id} slug={listing.slug} clock={clock} />
+        <VisitRequestForm listingId={listing.id} slug={listing.slug} clock={clock} available={available} />
       </main>
     </AppShell>
   );

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { BottomNav } from "@/shared/presentation/components/BottomNav";
 import { getSelectedUniversityFromCookie } from "@/features/onboarding/application/selected-university";
@@ -24,7 +24,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             <h1>{university.shortName}</h1>
             <p>{results.length} logement{results.length > 1 ? "s" : ""}</p>
           </div>
-          <Link href={`/explore/filters?${serializeFilters(filters)}`} className="round-button" aria-label="Filtres"><SlidersHorizontal size={22} /></Link>
+          <span className="round-button-spacer" aria-hidden="true" />
         </header>
 
         <SearchBar key={filters.q} defaultValue={filters.q} filterQuery={filterQuery} className="search-card results" />

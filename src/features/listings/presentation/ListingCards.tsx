@@ -45,7 +45,7 @@ export function ListingCardLarge({ listing, showDetails = true }: { listing: Lis
               {listing.gender !== "all" && <li>{GENDER_LABELS[listing.gender]}</li>}
             </ul>
             <span className="hold-pill">{listing.holdSlotsAvailable} options sur {listing.holdSlotsTotal} disponibles</span>
-            <Link href={`/logements/${listing.slug}`} className="primary-button listing-card-cta">Explorer ce logement <ArrowRight size={16} aria-hidden="true" /></Link>
+            <span className="primary-button listing-card-cta card-cta" aria-hidden="true">Explorer ce logement <ArrowRight size={16} /></span>
           </>
         )}
       </div>
@@ -63,10 +63,10 @@ export function ListingCardCompact({ listing }: { listing: Listing }) {
         <FavoriteButton listingId={listing.id} className="favorite-button small" size={15} />
       </div>
       <div className="compact-card-body">
-        <h3>{listing.shortTitle}</h3>
+        <h3><Link href={`/logements/${listing.slug}`} className="stretched-link">{listing.shortTitle}</Link></h3>
         <p>{listing.walkMinutes} min du campus</p>
         <p className="compact-card-price"><Price listing={listing} /></p>
-        <Link href={`/logements/${listing.slug}`} className="pill-button">Explorer ce logement</Link>
+        <span className="pill-button card-cta" aria-hidden="true">Explorer ce logement</span>
       </div>
     </article>
   );
@@ -81,10 +81,10 @@ export function FoyerCard({ listing }: { listing: Listing }) {
         {listing.verifiedOnsite && <span className="badge-verified small"><Check size={11} strokeWidth={3} aria-hidden="true" />Vérifié</span>}
       </div>
       <div className="foyer-card-body">
-        <h3>{listing.shortTitle}</h3>
+        <h3><Link href={`/logements/${listing.slug}`} className="stretched-link">{listing.shortTitle}</Link></h3>
         <p>{listing.description}</p>
         <p className="foyer-card-price"><Price listing={listing} suffix={false} /></p>
-        <Link href={`/logements/${listing.slug}`} className="pill-button large">Explorer ce logement <ArrowRight size={14} aria-hidden="true" /></Link>
+        <span className="pill-button large card-cta" aria-hidden="true">Explorer ce logement <ArrowRight size={14} /></span>
       </div>
     </article>
   );

@@ -15,16 +15,18 @@ function StatusPill({ label, tone }: { label: string; tone: Tone }) {
   return <span className={`housing-pill tone-${tone}`}>{label}</span>;
 }
 
-function ListingHeader({ listing, aside }: { listing: { slug: string; title: string; neighborhood: string; is_published: boolean; photo: { url: string; position: string } | null } | null; aside: ReactNode }) {
+// `href` is where the whole card leads (falls back to the listing page when it is published).
+function ListingHeader({ listing, aside, href }: { href?: string; listing: { slug: string; title: string; neighborhood: string; is_published: boolean; photo: { url: string; position: string } | null } | null; aside: ReactNode }) {
   const photo = listing?.photo;
   const title = listing?.title ?? "Logement";
+  const target = href ?? (listing?.is_published ? `/logements/${listing.slug}` : undefined);
   return (
     <div className="housing-card-head">
       <span className="listing-summary-photo" role="img" aria-label={title}
         style={{ backgroundImage: `url('${photo?.url ?? "/images/listings/studio-thumb.jpg"}')`, backgroundPosition: photo?.position }} />
       <div>
         {aside}
-        {listing?.is_published ? <Link href={`/logements/${listing.slug}`}><strong>{title}</strong></Link> : <strong>{title}</strong>}
+        {target ? <Link href={target} className="stretched-link"><strong>{title}</strong></Link> : <strong>{title}</strong>}
         {listing?.neighborhood && <span>{listing.neighborhood}</span>}
       </div>
     </div>
@@ -36,7 +38,7 @@ function VisitCard({ visit, onCancel, cancelling }: { visit: MyVisit; onCancel: 
   const pending = visit.status === "requested" || visit.status === "slot_confirmation";
   return (
     <li className="housing-card">
-      <ListingHeader listing={visit.listing} aside={<StatusPill {...status} />} />
+      <ListingHeader listing={visit.listing} aside={<StatusPill {...status} />} href={visit.status === "confirmed" ? `/visites/${visit.id}` : undefined} />
 
       {pending && (
         <div className="housing-detail">
@@ -171,7 +173,7 @@ export function MyHousingView() {
           <ul>
             {holds.map((hold) => (
               <li key={hold.id} className="housing-card">
-                <ListingHeader listing={hold.listing} aside={<StatusPill {...HOLD_LABELS[hold.status]} />} />
+                <ListingHeader listing={hold.listing} aside={<StatusPill {...HOLD_LABELS[hold.status]} />} href={`/options/${hold.id}`} />
                 <div className="housing-card-foot">
                   <small>{hold.status === "active" ? `Expire ${formatDateTime(hold.expires_at)}` : `Posée le ${formatDateTime(hold.created_at)}`}</small>
                   <Link href={`/options/${hold.id}`} className="housing-link inline">{hold.status === "active" ? "Gérer mon option" : "Voir le détail"}</Link>

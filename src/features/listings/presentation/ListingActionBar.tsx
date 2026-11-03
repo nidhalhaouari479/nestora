@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 import { clockOffset, formatDeadline, getHoldOverview } from "@/features/holds/application/holds";
 import { SlotsFullDialog } from "@/features/holds/presentation/SlotsFullDialog";
+import { VisitRequestButton } from "@/features/visits/presentation/VisitRequestButton";
 
 type Notice = { text: string; link?: { href: string; label: string } };
 
@@ -68,7 +69,7 @@ export function ListingActionBar({ listingId, slug }: { listingId: string; slug:
         <button type="button" className="primary-button" onClick={hold} disabled={loading}>
           {loading && <Loader2 className="spin-icon" size={16} aria-hidden="true" />}Hold for 24h
         </button>
-        <Link href={`/logements/${slug}/visite`} className="secondary-button">Demander une visite</Link>
+        <VisitRequestButton listingId={listingId} slug={slug} />
       </div>
       {full && <SlotsFullDialog nextExpiry={full.nextExpiry} offsetMs={full.offset} onClose={() => setFull(null)} />}
     </div>

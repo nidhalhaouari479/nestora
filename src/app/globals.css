@@ -41,6 +41,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #337ca6; outline-offs
 .primary-button { background: #163d50; color: #fff; border: 0; }
 .primary-button:hover { background: #204c5f; }
 .secondary-button { color: #163d50; background: #fdf9f2; border: 1.5px solid #163d50; }
+.secondary-button:disabled { opacity: .5; cursor: not-allowed; }
 .welcome-language { margin: 22px 0 0; text-align: center; color: #66717b; font-size: 12px; }
 .auth-content, .verify-content { padding: 32px 20px 54px; }
 .screen-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; height: 44px; }

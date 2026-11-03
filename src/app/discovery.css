@@ -42,12 +42,44 @@
 .empty-state .secondary-button { width: auto; min-height: 44px; padding: 0 18px; font-size: 13px; }
 
 /* ── Bottom navigation ────────────────────────────────── */
-.bottom-nav { position: sticky; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr); height: 80px; padding: 14px 8px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line-soft); }
-.bottom-nav-item { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #879297; font-size: 9.5px; font-weight: 500; }
-.bottom-nav-item[aria-current='page'] { color: #143b52; font-weight: 700; }
+.bottom-nav { position: sticky; bottom: 0; z-index: 30; padding: 26px 12px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 0, transparent 30px, var(--background) 30px); pointer-events: none; }
+.bottom-nav-bar { --nav-surface: #fffdf9; position: relative; display: grid; grid-template-columns: repeat(var(--nav-count), 1fr); height: 64px; border-radius: 22px; background: var(--nav-surface); filter: drop-shadow(0 6px 18px #1c29311f) drop-shadow(0 1px 2px #1c293114); pointer-events: auto; }
+.bottom-nav-indicator { position: absolute; top: 0; left: 0; width: calc(100% / var(--nav-count)); height: 100%; transform: translateX(calc(100% * var(--nav-index))); transition: transform 420ms cubic-bezier(.34, 1.36, .5, 1); pointer-events: none; }
+/* Bosse arrondie qui sort de la barre, raccordée par deux congés concaves */
+.bottom-nav-bump { position: absolute; top: -24px; left: 50%; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: var(--nav-surface); }
+.bottom-nav-bump::before, .bottom-nav-bump::after { content: ''; position: absolute; top: 8px; width: 16px; height: 16px; }
+.bottom-nav-bump::before { left: -3px; background: radial-gradient(circle at 0 0, transparent 15.5px, var(--nav-surface) 16px); }
+.bottom-nav-bump::after { right: -3px; background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--nav-surface) 16px); }
+.bottom-nav-bubble { position: absolute; top: -18px; left: 50%; display: grid; place-items: center; width: 50px; height: 50px; margin-left: -25px; border-radius: 50%; background: linear-gradient(145deg, #2f8f86 0%, #1d5f74 48%, #143b52 100%); color: #fff; box-shadow: 0 8px 18px -6px #143b52aa, inset 0 1px 0 #ffffff40; animation: nav-bubble-in 420ms cubic-bezier(.34, 1.56, .64, 1); }
+.bottom-nav-item { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; padding: 0 2px 11px; color: #6b7680; font-size: 10.5px; font-weight: 500; -webkit-tap-highlight-color: transparent; }
+.bottom-nav-icon { display: grid; place-items: center; height: 24px; transition: opacity 200ms ease, transform 300ms ease; }
+.bottom-nav-label { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: color 200ms ease; }
+.bottom-nav-item:active .bottom-nav-icon { transform: scale(.9); }
+.bottom-nav-item[aria-current='page'] { color: #143b52; font-size: 11px; font-weight: 700; }
+.bottom-nav-item[aria-current='page'] .bottom-nav-icon { opacity: 0; transform: translateY(-14px) scale(.6); }
+.bottom-nav-item:focus-visible { outline: none; }
+.bottom-nav-item:focus-visible .bottom-nav-label { border-radius: 4px; outline: 2px solid #337ca6; outline-offset: 2px; }
+@keyframes nav-bubble-in { from { transform: translateY(14px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav-indicator, .bottom-nav-icon, .bottom-nav-bubble { transition: none; animation: none; }
+}
+
+/* ── Cartes entièrement cliquables ───────────────────────
+   Le lien principal (.stretched-link) couvre toute la carte ;
+   les autres actions (favori, Maps, annuler…) restent au-dessus. */
+.listing-card, .compact-card, .foyer-card, .housing-card { position: relative; transition: transform 160ms ease, box-shadow 160ms ease; }
+:is(.listing-card, .compact-card, .foyer-card, .housing-card):has(.stretched-link) { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:is(.listing-card, .compact-card, .foyer-card, .housing-card):has(.stretched-link:active) { transform: scale(.985); }
+:is(.listing-card, .compact-card, .foyer-card, .housing-card):has(.stretched-link:focus-visible) { outline: 3px solid #337ca6; outline-offset: 3px; }
+.stretched-link:focus-visible { outline: none; }
+.housing-card a:not(.stretched-link), .housing-card button, .foyer-card a:not(.stretched-link), .compact-card a:not(.stretched-link) { position: relative; z-index: 2; }
+.card-cta { pointer-events: none; }
+@media (hover: hover) {
+  :is(.listing-card, .compact-card, .foyer-card):has(.stretched-link):hover { transform: translateY(-2px); box-shadow: 0 14px 32px #1c293124; }
+}
 
 /* ── P05A · Accueil haut ──────────────────────────────── */
-.home-screen { min-height: calc(100svh - 80px); padding: 28px 20px 28px; background: var(--background); }
+.home-screen { min-height: calc(100svh - 100px); padding: 28px 20px 28px; background: var(--background); }
 .home-greeting { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .home-hello { position: relative; display: inline-block; margin: 6px 0 0; color: #6b7680; font-size: 12.5px; }
 .home-dot { position: absolute; top: 0; right: -6px; width: 5px; height: 5px; border-radius: 50%; background: #ef765c; }
@@ -165,7 +197,7 @@
 .filters-apply { min-height: 53px; margin-top: 38px; border-radius: 16px; font-size: 13px; }
 
 /* ── P08 · Résultats ──────────────────────────────────── */
-.results-screen { min-height: calc(100svh - 80px); padding: 32px 20px 28px; background: var(--background); }
+.results-screen { min-height: calc(100svh - 100px); padding: 32px 20px 28px; background: var(--background); }
 .results-header { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; text-align: center; }
 .results-header h1 { margin: 0; font-size: 14px; font-weight: 700; }
 .results-header p { margin: 3px 0 0; color: #6b7680; font-size: 9.5px; }
@@ -248,6 +280,9 @@
 .date-option span { font-size: 8.5px; font-weight: 500; }
 .date-option strong { font-size: 20px; font-weight: 700; }
 .date-option[aria-pressed='true'] { border-color: var(--navy); background: var(--navy); color: #fff; }
+.date-option:disabled { opacity: .45; cursor: not-allowed; }
+.date-option[data-full] { opacity: .7; background: repeating-linear-gradient(135deg, #fdfbf7 0 6px, #f3ebdf 6px 9px); }
+.date-option[data-full] span:last-child { color: #b4432f; font-weight: 700; }
 .choices-card { margin-top: 26px; padding: 20px 12px 14px; border-radius: 16px; background: var(--surface); box-shadow: 0 6px 18px #1c293110; }
 .choices-card h2 { margin: 0 0 10px; font-size: 11px; font-weight: 600; }
 .choices-card ol { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
@@ -293,7 +328,7 @@
 .sent-actions .secondary-button { min-height: 46px; font-size: 12px; }
 
 /* ── Coming soon tabs ─────────────────────────────────── */
-.coming-soon { display: grid; align-content: center; gap: 14px; min-height: calc(100svh - 80px); padding: 40px 28px; text-align: center; background: var(--background); }
+.coming-soon { display: grid; align-content: center; gap: 14px; min-height: calc(100svh - 100px); padding: 40px 28px; text-align: center; background: var(--background); }
 .coming-soon h1 { margin: 0; font-size: 26px; font-weight: 800; }
 .coming-soon > p:not(.eyebrow) { margin: 0 0 12px; color: #6b7680; font-size: 14px; line-height: 1.5; }
 
@@ -323,7 +358,7 @@
 .otp-digit { font-size: min(24px, 6vw); }
 
 /* ── Mon logement ─────────────────────────────────────── */
-.housing-screen { min-height: calc(100svh - 80px); padding: 28px 20px 32px; background: var(--background); }
+.housing-screen { min-height: calc(100svh - 100px); padding: 28px 20px 32px; background: var(--background); }
 .housing-screen h1 { margin: 6px 0 18px; font-size: 24px; font-weight: 800; }
 .housing-loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 40px 0; color: #6b7680; font-size: 13px; }
 .housing-section { margin-top: 22px; }
