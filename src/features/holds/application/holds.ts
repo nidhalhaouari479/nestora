@@ -50,8 +50,13 @@ export type HoldOverview = {
   active_count: number;
   next_expiry: string | null;
   my_hold_id: string | null;
+  // Options of this student on any listing (2 at most at the same time). Missing on older databases.
+  my_active_count?: number;
+  my_limit?: number;
   suspended_until: string | null;
 };
+
+export const STUDENT_HOLDS_LIMIT = 2;
 
 // Server time minus device time: countdowns stay right even when the device clock is wrong.
 export function clockOffset(serverNow: string) {
@@ -112,7 +117,7 @@ export async function getHoldOverview(listingId: string) {
 
 export type PlaceHoldResult =
   | { ok: true; id: string }
-  | { ok: false; reason: "anonymous" | "slots_full" | "unavailable" | "error"; message?: string }
+  | { ok: false; reason: "anonymous" | "slots_full" | "student_limit" | "unavailable" | "error"; message?: string }
   | { ok: false; reason: "suspended"; until: string };
 
 export async function placeHold(listingId: string): Promise<PlaceHoldResult> {
@@ -121,6 +126,7 @@ export async function placeHold(listingId: string): Promise<PlaceHoldResult> {
   if (!error) return { ok: true, id: data as string };
   if (error.message === "suspended") return { ok: false, reason: "suspended", until: error.details ?? "" };
   if (error.message === "slots_full") return { ok: false, reason: "slots_full" };
+  if (error.message === "student_limit") return { ok: false, reason: "student_limit" };
   if (error.message.includes("plus disponible")) return { ok: false, reason: "unavailable", message: error.message };
   return { ok: false, reason: "error" };
 }

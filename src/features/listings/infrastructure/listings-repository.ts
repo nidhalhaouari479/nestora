@@ -12,6 +12,7 @@ type ListingRow = {
   tagline: string;
   description: string;
   listing_type: ListingType;
+  listing_type_custom?: string | null;
   university_id: string | null;
   neighborhood: string;
   city: string;
@@ -60,6 +61,7 @@ function toListing(row: ListingRow): Listing {
     tagline: row.tagline,
     description: row.description,
     type: row.listing_type,
+    customType: row.listing_type_custom ?? null,
     universityId: row.university_id,
     neighborhood: row.neighborhood,
     city: row.city,

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Clock3, Loader2 } from "lucide-react";
-import { clockOffset, formatDeadline, getHoldOverview, placeHold } from "../application/holds";
+import { Check, Clock3, Loader2, UsersRound, UserRound } from "lucide-react";
+import { STUDENT_HOLDS_LIMIT, clockOffset, formatDeadline, getHoldOverview, placeHold, type HoldOverview } from "../application/holds";
 import { SlotsFullDialog } from "./SlotsFullDialog";
 
 // P14 — consent checkbox and "Activer mon option 24 h".
@@ -14,6 +14,20 @@ export function HoldActivate({ listingId }: { listingId: string }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; link?: { href: string; label: string } } | null>(null);
   const [full, setFull] = useState<{ nextExpiry: string | null; offset: number } | null>(null);
+  const [overview, setOverview] = useState<HoldOverview | null>(null);
+
+  // Live counters: options already on this house (3 max) and this student's options (2 max).
+  useEffect(() => {
+    let alive = true;
+    getHoldOverview(listingId).then((data) => { if (alive) setOverview(data); }, () => undefined);
+    return () => { alive = false; };
+  }, [listingId]);
+
+  const slotsTotal = Math.min(overview?.slots_total ?? 3, 3);
+  const houseCount = overview?.active_count ?? 0;
+  const myLimit = overview?.my_limit ?? STUDENT_HOLDS_LIMIT;
+  const myCount = overview?.my_active_count ?? 0;
+  const alreadyMine = Boolean(overview?.my_hold_id);
 
   async function activate() {
     if (!accepted || busy) return;
@@ -31,6 +45,8 @@ export function HoldActivate({ listingId }: { listingId: string }) {
         const overview = await getHoldOverview(listingId);
         const offset = overview ? clockOffset(overview.now) : 0;
         setFeedback({ text: `Tes nouvelles options sont suspendues jusqu’à ${result.until ? formatDeadline(result.until, offset) : "la fin de ta suspension"}.` });
+      } else if (result.reason === "student_limit") {
+        setFeedback({ text: `Tu as déjà ${myLimit} options actives. Confirme ou libère l’une d’elles avant d’en poser une nouvelle.`, link: { href: "/mon-logement/options", label: "Mes options" } });
       } else if (result.reason === "slots_full") {
         const overview = await getHoldOverview(listingId);
         setFull({ nextExpiry: overview?.next_expiry ?? null, offset: overview ? clockOffset(overview.now) : 0 });
@@ -46,6 +62,19 @@ export function HoldActivate({ listingId }: { listingId: string }) {
 
   return (
     <>
+      {overview && (
+        <ul className="hold-counters" aria-label="Options en cours">
+          <li className={houseCount >= slotsTotal ? "is-full" : undefined}>
+            <UsersRound size={18} aria-hidden="true" />
+            <span><strong>{houseCount} / {slotsTotal}</strong> options sur ce logement</span>
+          </li>
+          <li className={!alreadyMine && myCount >= myLimit ? "is-full" : undefined}>
+            <UserRound size={18} aria-hidden="true" />
+            <span><strong>{myCount} / {myLimit}</strong> de tes options actives</span>
+          </li>
+        </ul>
+      )}
+
       <label className="hold-consent">
         <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
         <span className="hold-consent-box" aria-hidden="true"><Check size={18} strokeWidth={3} /></span>

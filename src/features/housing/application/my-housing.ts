@@ -31,7 +31,19 @@ export type MyCase = {
   status: "open" | "payment_review" | "contract" | "move_in" | "closed" | "cancelled";
   is_complete: boolean;
   created_at: string;
-  listing: ListingRef | null;
+  updated_at?: string;
+  // Older databases (before 202611090002) do not return payments / price yet.
+  payments?: MyPayment[];
+  listing: (ListingRef & { price_tnd?: number }) | null;
+};
+
+export type MyPayment = {
+  reference: string;
+  kind: "initial" | "balance";
+  status: "submitted" | "reconciled" | "rejected";
+  amount_tnd: number;
+  submitted_at: string;
+  reconciled_at: string | null;
 };
 
 export type MyHousing = { visits: MyVisit[]; holds: MyHold[]; cases: MyCase[] };

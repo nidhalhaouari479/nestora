@@ -1,0 +1,77 @@
+"use client";
+
+import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
+import type { Gender } from "@/features/auth/application/credentials";
+
+// The signed-in student's own profile (RLS: a student reads only their row).
+export type StudentProfile = {
+  id: string;
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone_country_code: string;
+  phone_number: string | null;
+  gender: Gender | null;
+  preferred_channel: "whatsapp" | "sms";
+  university_id: string | null;
+  is_phone_verified: boolean;
+  is_email_verified: boolean;
+  created_at: string;
+};
+
+export type University = { id: string; name: string };
+
+export const CHANNEL_LABELS: Record<StudentProfile["preferred_channel"], string> = { whatsapp: "WhatsApp", sms: "SMS" };
+
+// null = not signed in (or no student profile, e.g. a staff account).
+export async function loadProfile(): Promise<StudentProfile | null> {
+  const supabase = getSupabaseBrowserClient();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return null;
+  const { data, error } = await supabase.from("student_profiles")
+    .select("id, user_id, first_name, last_name, email, phone_country_code, phone_number, gender, preferred_channel, university_id, is_phone_verified, is_email_verified, created_at")
+    .eq("user_id", session.user.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as StudentProfile | null;
+}
+
+export async function loadUniversities(): Promise<University[]> {
+  const { data } = await getSupabaseBrowserClient().from("universities").select("id, name").eq("is_active", true).order("sort_order");
+  return (data ?? []) as University[];
+}
+
+export type ProfileInput = { firstName: string; lastName: string; phone: string; gender: Gender | null; channel: StudentProfile["preferred_channel"]; universityId: string | null };
+
+// E-mail is not part of the input: it cannot be changed by the student.
+export async function updateProfile(input: ProfileInput) {
+  const { error } = await getSupabaseBrowserClient().rpc("student_update_profile", {
+    p_first_name: input.firstName,
+    p_last_name: input.lastName,
+    p_phone_number: input.phone,
+    p_gender: input.gender,
+    p_preferred_channel: input.channel,
+    p_university_id: input.universityId,
+  } as never);
+  if (error) throw new Error(error.code === "42883" || error.code === "PGRST202" ? "Mise à jour indisponible pour le moment." : error.message);
+}
+
+// The current password is checked first by signing in again with it.
+export async function changePassword(email: string, current: string, next: string) {
+  const supabase = getSupabaseBrowserClient();
+  const check = await supabase.auth.signInWithPassword({ email, password: current });
+  if (check.error) throw new Error("Mot de passe actuel incorrect.");
+  const { error } = await supabase.auth.updateUser({ password: next });
+  if (error) throw new Error(error.message.includes("different") ? "Le nouveau mot de passe doit être différent de l’actuel." : "Impossible de changer le mot de passe. Réessaie.");
+}
+
+// End of the current suspension of new options (48 h after an expired option, 7 days after a late confirmation).
+export async function loadSuspension(): Promise<string | null> {
+  const { data } = await getSupabaseBrowserClient().from("student_suspensions").select("ends_at")
+    .gt("ends_at", new Date().toISOString()).order("ends_at", { ascending: false }).limit(1);
+  return (data as { ends_at: string }[] | null)?.[0]?.ends_at ?? null;
+}
+
+export async function signOut() {
+  await getSupabaseBrowserClient().auth.signOut();
+}

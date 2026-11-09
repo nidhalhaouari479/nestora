@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Check, FileCheck2, Landmark, Loader2, Upload, X } from "lucide-react";
-import { env } from "@/shared/config/env";
+import { useAppSettings } from "@/shared/application/app-settings";
 import { PROOF_MAX_BYTES, PROOF_TYPES, submitInstantBooking } from "../application/holds";
 import { Dialog } from "./Dialog";
 
@@ -17,6 +17,7 @@ type Props = {
 
 // P21B — company RIB, minimum amount, payer name, amount and payment proof.
 export function InstantBookingSheet({ holdId, minimum, onClose, onDone }: Props) {
+  const settings = useAppSettings();
   const fileInput = useRef<HTMLInputElement>(null);
   const [payer, setPayer] = useState("");
   const [amount, setAmount] = useState("");
@@ -72,9 +73,9 @@ export function InstantBookingSheet({ holdId, minimum, onClose, onDone }: Props)
       <div className="booking-rib">
         <Landmark size={40} strokeWidth={1.6} aria-hidden="true" />
         <p>
-          <span>RIB de la société{env.companyBank ? ` · ${env.companyBank}` : ""}</span>
-          <strong>{env.companyRib || DEMO_RIB}</strong>
-          {!env.companyRib && <small>Données de démonstration</small>}
+          <span>RIB de la société{settings?.companyBankName ? ` · ${settings.companyBankName}` : ""}</span>
+          <strong>{settings ? settings.companyRib || DEMO_RIB : "…"}</strong>
+          {settings && !settings.companyRib && <small>Données de démonstration</small>}
         </p>
       </div>
 

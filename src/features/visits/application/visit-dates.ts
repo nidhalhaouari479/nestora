@@ -24,6 +24,10 @@ function fromIso(iso: string) {
   return new Date(year, month - 1, day);
 }
 
+// ISO date → slot start hour → visit requests of the listing on that slot.
+export type SlotCounts = { confirmed: number; pending: number };
+export type VisitActivity = Record<string, Record<number, SlotCounts>>;
+
 export const VISIT_WINDOW_DAYS = 7;
 // The student proposes this many days (one slot each), or every available day when fewer are free.
 // The database enforces the same rule.

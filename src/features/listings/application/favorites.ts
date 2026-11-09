@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 
 const STORAGE_KEY = "nestora:favorites";
@@ -56,4 +56,32 @@ export function useFavorite(listingId: string) {
   }, [isFavorite, listingId]);
 
   return { isFavorite, toggle };
+}
+
+// Every favorite id (Favoris tab). Signed-in students also get the favorites saved on another device.
+export function useFavoriteIds() {
+  const favorites = useSyncExternalStore(subscribe, snapshot, () => EMPTY);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const { data } = await supabase.from("favorites").select("listing_id").eq("user_id", session.user.id);
+        const remote = ((data ?? []) as { listing_id: string }[]).map((row) => row.listing_id);
+        const local = read();
+        const merged = [...new Set([...local, ...remote])];
+        if (!alive || merged.length === local.length) return;
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        window.dispatchEvent(new Event(EVENT));
+      } catch {
+        // Offline: local favorites only.
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  return favorites;
 }

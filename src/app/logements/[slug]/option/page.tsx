@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, Clock3, UserRound } from "lucide-react";
+import { ArrowLeft, CircleCheck, Clock3, Layers, UserRound } from "lucide-react";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { getListingBySlug } from "@/features/listings/infrastructure/listings-repository";
 import { currentPrice } from "@/features/listings/application/listing-format";
@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Option 24 h · Nestora" };
 
 const RULES = [
   { icon: Clock3, title: "24 heures", text: "Le compteur démarre dès la confirmation." },
-  { icon: UserRound, title: "3 étudiants maximum", text: "Jusqu’à trois étudiants peuvent poser une option." },
+  { icon: UserRound, title: "3 étudiants maximum", text: "Jusqu’à trois étudiants peuvent poser une option sur ce logement en même temps." },
+  { icon: Layers, title: "2 options par étudiant", text: "Tu peux garder deux logements en option en même temps, pas plus." },
   { icon: CircleCheck, title: "Priorité au premier", text: "Le premier à confirmer le logement reçoit la priorité." },
 ];
 

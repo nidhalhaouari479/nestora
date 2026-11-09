@@ -14,7 +14,7 @@ export default async function VisitPage({ params }: PageProps<"/visites/[id]">) 
     <AppShell>
       <main className="hold-screen">
         <header className="screen-header">
-          <Link className="back-button" href="/mon-logement" aria-label="Retour à Mon logement"><ArrowLeft size={24} strokeWidth={2.4} /></Link>
+          <Link className="back-button" href={`/mon-logement/visites/${id}`} aria-label="Retour au suivi de la visite"><ArrowLeft size={24} strokeWidth={2.4} /></Link>
           <p className="hold-header-title">Visite confirmée</p>
         </header>
         <VisitConfirmed id={id} />

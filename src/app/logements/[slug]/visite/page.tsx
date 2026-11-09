@@ -7,11 +7,12 @@ import { currentPrice, formatPrice } from "@/features/listings/application/listi
 import { VisitRequestForm } from "@/features/visits/presentation/VisitRequestForm";
 import { getVisitClock } from "@/features/visits/infrastructure/visit-clock";
 import { getAvailableSlots } from "@/features/visits/infrastructure/visit-availability";
+import { getVisitActivity } from "@/features/visits/infrastructure/visit-activity";
 
 export default async function VisitRequestPage({ params }: PageProps<"/logements/[slug]/visite">) {
   const [listing, clock] = await Promise.all([getListingBySlug((await params).slug), getVisitClock()]);
   if (!listing) notFound();
-  const available = await getAvailableSlots(listing.id, clock);
+  const [available, activity] = await Promise.all([getAvailableSlots(listing.id, clock), getVisitActivity(listing.id)]);
   const photo = listing.photos[0];
 
   return (
@@ -37,7 +38,7 @@ export default async function VisitRequestPage({ params }: PageProps<"/logements
           </div>
         </section>
 
-        <VisitRequestForm listingId={listing.id} slug={listing.slug} clock={clock} available={available} />
+        <VisitRequestForm listingId={listing.id} slug={listing.slug} clock={clock} available={available} activity={activity} />
       </main>
     </AppShell>
   );

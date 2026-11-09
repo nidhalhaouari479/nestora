@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Search } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
@@ -12,11 +11,15 @@ export function UniversityPicker({ universities }: { universities: University[] 
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(universities[0]?.id ?? "");
+  // A faculty already chosen = the student came from the app to change it, so "back" returns there.
+  // First choice right after sign-up: no way back to the (already used) verification code.
+  const [hasSaved, setHasSaved] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const saved = getSelectedUniversity();
       if (saved && universities.some((university) => university.id === saved)) setSelectedId(saved);
+      setHasSaved(Boolean(saved));
     }, 0);
     return () => window.clearTimeout(timer);
   }, [universities]);
@@ -27,6 +30,13 @@ export function UniversityPicker({ universities }: { universities: University[] 
     return universities.filter((university) =>
       normalizeSearch([university.name, university.shortName, ...university.areas].join(" ")).includes(term));
   }, [query, universities]);
+
+  function goBack() {
+    const fromApp = document.referrer.startsWith(window.location.origin)
+      && !/\/(verify|auth)(\/|\?|$)/.test(new URL(document.referrer).pathname);
+    if (fromApp && window.history.length > 1) router.back();
+    else router.push("/explore");
+  }
 
   async function handleContinue() {
     saveSelectedUniversity(selectedId);
@@ -46,9 +56,11 @@ export function UniversityPicker({ universities }: { universities: University[] 
   return (
     <section className="university-content">
       <header className="screen-header">
-        <Link className="back-button" href="/verify" aria-label="Retour">
-          <ArrowLeft size={25} strokeWidth={2.5} />
-        </Link>
+        {hasSaved ? (
+          <button type="button" className="back-button" onClick={goBack} aria-label="Retour">
+            <ArrowLeft size={25} strokeWidth={2.5} />
+          </button>
+        ) : <span aria-hidden="true" />}
         <p className="step-indicator">1 sur 1</p>
       </header>
 

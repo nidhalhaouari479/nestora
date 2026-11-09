@@ -7,7 +7,13 @@ export const LISTING_TYPE_LABELS: Record<ListingType, string> = {
   s3: "S+3",
   private_room: "Chambre privée",
   private_foyer: "Foyer privé",
+  other: "Autre",
 };
+
+// Label of a listing's type: the typed type for "Autre".
+export function typeLabel(listing: Pick<Listing, "type" | "customType">) {
+  return listing.type === "other" ? listing.customType?.trim() || LISTING_TYPE_LABELS.other : LISTING_TYPE_LABELS[listing.type];
+}
 
 export const GENDER_LABELS: Record<ListingGender, string> = {
   girls: "Filles uniquement",
@@ -35,8 +41,9 @@ export function parseIsoDate(value: string) {
   return new Date(Date.UTC(year, month - 1, day));
 }
 
+// Today's date in Tunis (not UTC: between midnight and 1 am the UTC date is still yesterday).
 export function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
 }
 
 export function isAvailableNow(listing: Listing) {
@@ -60,8 +67,8 @@ export function availableFromLong(listing: Listing) {
 }
 
 export function occupancyLabel(listing: Listing) {
-  if (listing.type === "private_foyer") return `${LISTING_TYPE_LABELS[listing.type]} · ${listing.availablePlaces} places`;
-  return `${LISTING_TYPE_LABELS[listing.type]} · ${listing.capacity > 1 ? `${listing.capacity} étudiants` : "1 étudiant"}`;
+  if (listing.type === "private_foyer") return `${typeLabel(listing)} · ${listing.availablePlaces} places`;
+  return `${typeLabel(listing)} · ${listing.capacity > 1 ? `${listing.capacity} étudiants` : "1 étudiant"}`;
 }
 
 export function formatPrice(value: number) {

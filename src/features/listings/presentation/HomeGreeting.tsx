@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell } from "lucide-react";
+import { ChevronDown, MapPin } from "lucide-react";
+import { NotificationBell } from "@/features/notifications/presentation/NotificationBell";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 import { getOnboardingProfile } from "@/features/auth/application/onboarding-storage";
 
@@ -29,11 +30,14 @@ export function HomeGreeting({ universityName }: { universityName: string }) {
     <header className="home-greeting">
       <div>
         <p className="home-hello">Bonjour{firstName ? `, ${firstName}` : ""}<span className="home-dot" aria-hidden="true" /></p>
-        <Link href="/onboarding/university" className="home-university">{universityName}</Link>
+        <Link href="/onboarding/university" className="home-university" aria-label={`Faculté : ${universityName}. Changer de faculté`}>
+          <MapPin size={15} strokeWidth={2.4} aria-hidden="true" />
+          <span>{universityName}</span>
+          <ChevronDown size={16} strokeWidth={2.6} aria-hidden="true" />
+        </Link>
       </div>
       <div className="home-actions">
-        <button type="button" className="bell-button" aria-label="Notifications"><Bell size={19} aria-hidden="true" /></button>
-        <Link href={firstName ? "/profil" : "/auth"} className="avatar" aria-label="Mon profil">{firstName?.[0]?.toUpperCase() ?? "N"}</Link>
+        <NotificationBell />
       </div>
     </header>
   );

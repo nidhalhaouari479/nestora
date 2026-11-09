@@ -1,23 +1,30 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Loader2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 import { useActiveVisit } from "../application/active-visit";
-import { VISIT_REQUIRED_DAYS, VISIT_SLOTS, formatVisitDate, upcomingVisitDays, type AvailableSlots, type VisitClock, type VisitSlotId } from "../application/visit-dates";
+import { SlotActivity } from "./SlotActivity";
+import { VisitQuotaNote } from "./VisitQuotaNote";
+import { VISIT_REQUIRED_DAYS, VISIT_SLOTS, formatVisitDate, upcomingVisitDays, type AvailableSlots, type VisitActivity, type VisitClock, type VisitSlotId } from "../application/visit-dates";
 
-type Props = { listingId: string; slug: string; clock: VisitClock; available: AvailableSlots };
+type Props = { listingId: string; slug: string; clock: VisitClock; available: AvailableSlots; activity: VisitActivity };
 
 // Selected day (ISO date) → chosen slot, or null while the student has not picked one yet.
 type Choices = Record<string, VisitSlotId | null>;
 
-export function VisitRequestForm({ listingId, slug, clock, available }: Props) {
+export function VisitRequestForm({ listingId, slug, clock, available, activity }: Props) {
   const router = useRouter();
   const days = useMemo(() => upcomingVisitDays(clock.today), [clock.today]);
   const activeVisit = useActiveVisit(listingId);
   const [choices, setChoices] = useState<Choices>({});
+  const [page, setPage] = useState(0);
+  const pendingDayRef = useRef<string | null>(null);
+  const trackRef = useRef<HTMLOListElement>(null);
+  const daysRef = useRef<HTMLDivElement>(null);
+  const [daysEdge, setDaysEdge] = useState({ start: true, end: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; needsAccount?: boolean } | null>(null);
 
@@ -31,6 +38,7 @@ export function VisitRequestForm({ listingId, slug, clock, available }: Props) {
 
   function toggleDay(iso: string) {
     setFeedback(null);
+    if (!(iso in choices) && selected.length < requiredDays) pendingDayRef.current = iso;
     setChoices((current) => {
       const next = { ...current };
       if (iso in next) delete next[iso];
@@ -43,6 +51,62 @@ export function VisitRequestForm({ listingId, slug, clock, available }: Props) {
     setFeedback(null);
     setChoices((current) => ({ ...current, [iso]: slot }));
   }
+
+  // Carousel: one panel per selected day, navigated with the arrows or by swiping.
+  const lastPage = Math.max(selected.length - 1, 0);
+  const currentPage = Math.min(page, lastPage);
+
+  function goTo(index: number) {
+    const track = trackRef.current;
+    const target = Math.min(Math.max(index, 0), lastPage);
+    setPage(target);
+    track?.scrollTo({ left: target * track.clientWidth, behavior: "smooth" });
+  }
+
+  // The 7-day row scrolls sideways: arrows move it by about three days.
+  function scrollDays(direction: 1 | -1) {
+    const row = daysRef.current;
+    row?.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: "smooth" });
+  }
+
+  function onDaysScroll() {
+    const row = daysRef.current;
+    if (row) setDaysEdge({ start: row.scrollLeft <= 2, end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 2 });
+  }
+
+  // Desktop mouse wheel scrolls the day row horizontally.
+  useEffect(() => {
+    const row = daysRef.current;
+    if (!row) return;
+    onDaysScroll();
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || row.scrollWidth <= row.clientWidth) return;
+      event.preventDefault();
+      row.scrollBy({ left: event.deltaY });
+    };
+    row.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("resize", onDaysScroll);
+    return () => {
+      row.removeEventListener("wheel", onWheel);
+      window.removeEventListener("resize", onDaysScroll);
+    };
+  }, []);
+
+  function onTrackScroll() {
+    const track = trackRef.current;
+    if (track && track.clientWidth) setPage(Math.round(track.scrollLeft / track.clientWidth));
+  }
+
+  // A newly added day opens its panel so the student can pick its slot right away.
+  const selectedKey = selected.join();
+  useEffect(() => {
+    const day = pendingDayRef.current;
+    if (!day) return;
+    pendingDayRef.current = null;
+    const index = selectedKey.split(",").indexOf(day);
+    const track = trackRef.current;
+    if (index >= 0 && track) track.scrollTo({ left: index * track.clientWidth, behavior: "smooth" });
+  }, [selectedKey]);
 
   async function submit() {
     if (!ready || isSubmitting) return;
@@ -92,8 +156,18 @@ export function VisitRequestForm({ listingId, slug, clock, available }: Props) {
   return (
     <>
       <section className="visit-block" aria-labelledby="dates-title">
-        <h2 id="dates-title">Choisis tes jours disponibles <small>({selected.length}/{requiredDays})</small></h2>
-        <div className="date-options" role="group" aria-labelledby="dates-title">
+        <div className="choices-head">
+          <h2 id="dates-title">Choisis tes jours disponibles <small>({selected.length}/{requiredDays})</small></h2>
+          <div className="choices-nav">
+            <button type="button" className="choices-arrow" onClick={() => scrollDays(-1)} disabled={daysEdge.start} aria-label="Jours précédents">
+              <ArrowLeft size={16} strokeWidth={2.6} aria-hidden="true" />
+            </button>
+            <button type="button" className="choices-arrow" onClick={() => scrollDays(1)} disabled={daysEdge.end} aria-label="Jours suivants">
+              <ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <div className="date-options" role="group" aria-labelledby="dates-title" ref={daysRef} onScroll={onDaysScroll}>
           {days.map((day) => {
             const full = !available[day.iso]?.length;
             return (
@@ -110,17 +184,30 @@ export function VisitRequestForm({ listingId, slug, clock, available }: Props) {
       </section>
 
       <section className="choices-card" aria-labelledby="choices-title" aria-live="polite">
-        <h2 id="choices-title">Un créneau pour chaque jour</h2>
+        <div className="choices-head">
+          <h2 id="choices-title">Un créneau pour chaque jour</h2>
+          {selected.length > 1 && (
+            <div className="choices-nav">
+              <button type="button" className="choices-arrow" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 0} aria-label="Jour précédent">
+                <ArrowLeft size={16} strokeWidth={2.6} aria-hidden="true" />
+              </button>
+              <span>{currentPage + 1}/{selected.length}</span>
+              <button type="button" className="choices-arrow" onClick={() => goTo(currentPage + 1)} disabled={currentPage === lastPage} aria-label="Jour suivant">
+                <ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
         {requiredDays === 0 ? (
           <p className="choices-empty">Aucun créneau libre pour ce logement dans les 7 prochains jours. Reviens bientôt : de nouveaux créneaux s’ouvrent chaque jour.</p>
         ) : selected.length === 0 ? (
           <p className="choices-empty">Sélectionne {requiredDays} jour{requiredDays > 1 ? "s" : ""} ci-dessus.</p>
         ) : (
-          <ol className="day-slots">
+          <ol className="day-slots" ref={trackRef} onScroll={onTrackScroll}>
             {selected.map((iso, index) => {
               const titleId = `slot-${iso}`;
               return (
-                <li key={iso}>
+                <li key={iso} aria-label={`Jour ${index + 1} sur ${selected.length}`}>
                   <p id={titleId}><span>{index + 1}</span>{formatVisitDate(iso)}{!choices[iso] && <em>Choisis un créneau</em>}</p>
                   <div className="slot-options" role="radiogroup" aria-labelledby={titleId}>
                     {VISIT_SLOTS.filter((item) => available[iso]?.includes(item.id)).map((item) => (
@@ -130,12 +217,15 @@ export function VisitRequestForm({ listingId, slug, clock, available }: Props) {
                       </button>
                     ))}
                   </div>
+                  {choices[iso] && <SlotActivity activity={activity} date={iso} slot={choices[iso]!} />}
                 </li>
               );
             })}
           </ol>
         )}
       </section>
+
+      <VisitQuotaNote />
 
       <div className="manual-note">
         <CalendarDays size={22} aria-hidden="true" />

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowUpRight, Camera, Check, IdCard, MapPin } from "lucide-react";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { getListingBySlug } from "@/features/listings/infrastructure/listings-repository";
-import { GENDER_LABELS, LISTING_TYPE_LABELS, availableFromLong, availableFromShort, featuresOf, isAvailableNow, mapsUrl, occupancyLabel } from "@/features/listings/application/listing-format";
+import { GENDER_LABELS, availableFromLong, availableFromShort, featuresOf, isAvailableNow, mapsUrl, occupancyLabel, typeLabel } from "@/features/listings/application/listing-format";
 import { FeatureIcon } from "@/features/listings/presentation/FeatureIcon";
 import { Price } from "@/features/listings/presentation/Price";
 import { ListingGallery } from "@/features/listings/presentation/ListingGallery";
@@ -41,7 +41,7 @@ export default async function ListingPage({ params }: PageProps<"/logements/[slu
         <ListingGallery listingId={listing.id} title={listing.title} photos={listing.photos} verified={listing.verifiedOnsite} />
 
         <article className="detail-sheet">
-          <p className="eyebrow">{LISTING_TYPE_LABELS[listing.type]} · {listing.neighborhood}</p>
+          <p className="eyebrow">{typeLabel(listing)} · {listing.neighborhood}</p>
           <h1>{listing.headline}</h1>
           <p className="detail-lead">{listing.description}</p>
 

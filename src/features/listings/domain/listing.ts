@@ -1,4 +1,4 @@
-export type ListingType = "s0" | "s1" | "s2" | "s3" | "private_room" | "private_foyer";
+export type ListingType = "s0" | "s1" | "s2" | "s3" | "private_room" | "private_foyer" | "other";
 export type ListingGender = "girls" | "boys" | "all";
 export type FeatureKind = "nearby" | "equipment" | "condition" | "highlight";
 
@@ -27,6 +27,8 @@ export type Listing = {
   tagline: string;
   description: string;
   type: ListingType;
+  // Exact type typed in the backoffice when type = "other" (e.g. "Duplex").
+  customType?: string | null;
   universityId: string | null;
   neighborhood: string;
   city: string;

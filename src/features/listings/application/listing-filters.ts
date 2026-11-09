@@ -1,5 +1,5 @@
 import type { Listing, ListingType } from "../domain/listing";
-import { LISTING_TYPE_LABELS, currentPrice, hasFeature, parseIsoDate, todayIso } from "./listing-format";
+import { LISTING_TYPE_LABELS, currentPrice, hasFeature, parseIsoDate, todayIso, typeLabel } from "./listing-format";
 
 export const BUDGET_MIN = 200;
 export const BUDGET_MAX = 1500;
@@ -16,7 +16,7 @@ export const COMFORT_OPTIONS = [
 
 export type ComfortId = (typeof COMFORT_OPTIONS)[number]["id"];
 
-export const TYPE_OPTIONS: ListingType[] = ["s0", "s1", "s2", "s3", "private_room", "private_foyer"];
+export const TYPE_OPTIONS: ListingType[] = ["s0", "s1", "s2", "s3", "private_room", "private_foyer", "other"];
 
 export type ListingFilters = {
   q: string;
@@ -44,12 +44,26 @@ function readNumber(params: Params, key: string) {
   return raw !== "" && Number.isFinite(value) ? value : null;
 }
 
+// The slider ends mean "no limit": 200 = no minimum, 1500 = "1500 TND et plus".
+export function budgetBounds(filters: Pick<ListingFilters, "min" | "max">) {
+  let min = filters.min !== null && filters.min > BUDGET_MIN ? filters.min : null;
+  let max = filters.max !== null && filters.max < BUDGET_MAX ? filters.max : null;
+  if (min !== null && max !== null && min > max) [min, max] = [max, min];
+  return { min, max };
+}
+
+export function hasBudgetFilter(filters: Pick<ListingFilters, "min" | "max">) {
+  const { min, max } = budgetBounds(filters);
+  return min !== null || max !== null;
+}
+
 export function parseFilters(params: Params): ListingFilters {
   const month = readNumber(params, "month");
+  const budget = budgetBounds({ min: readNumber(params, "min"), max: readNumber(params, "max") });
   return {
     q: read(params, "q").trim(),
-    min: readNumber(params, "min"),
-    max: readNumber(params, "max"),
+    min: budget.min,
+    max: budget.max,
     month: month !== null && month >= 0 && month <= 11 ? month : null,
     types: read(params, "type").split(",").filter((type): type is ListingType => TYPE_OPTIONS.includes(type as ListingType)),
     comfort: read(params, "comfort").split(",").filter((id): id is ComfortId => COMFORT_OPTIONS.some((option) => option.id === id)),
@@ -61,8 +75,9 @@ export function parseFilters(params: Params): ListingFilters {
 export function serializeFilters(filters: ListingFilters) {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
-  if (filters.min !== null) params.set("min", String(filters.min));
-  if (filters.max !== null) params.set("max", String(filters.max));
+  const budget = budgetBounds(filters);
+  if (budget.min !== null) params.set("min", String(budget.min));
+  if (budget.max !== null) params.set("max", String(budget.max));
   if (filters.month !== null) params.set("month", String(filters.month));
   if (filters.types.length) params.set("type", filters.types.join(","));
   if (filters.comfort.length) params.set("comfort", filters.comfort.join(","));
@@ -83,8 +98,9 @@ export function availableByMonth(listing: Listing, month: number) {
 }
 
 export function matchesFilters(listing: Listing, filters: ListingFilters) {
-  if (filters.min !== null && currentPrice(listing) < filters.min) return false;
-  if (filters.max !== null && currentPrice(listing) > filters.max) return false;
+  const budget = budgetBounds(filters);
+  if (budget.min !== null && currentPrice(listing) < budget.min) return false;
+  if (budget.max !== null && currentPrice(listing) > budget.max) return false;
   if (filters.month !== null && !availableByMonth(listing, filters.month)) return false;
   if (filters.types.length && !filters.types.includes(listing.type)) return false;
   if (filters.near && listing.walkMinutes > 15) return false;
@@ -101,7 +117,7 @@ export function matchesFilters(listing: Listing, filters: ListingFilters) {
   if (filters.comfort.some((id) => !comfort[id])) return false;
 
   if (filters.q) {
-    const haystack = normalize([listing.title, listing.neighborhood, listing.city, LISTING_TYPE_LABELS[listing.type], listing.type === "s0" ? "studio" : ""].join(" "));
+    const haystack = normalize([listing.title, listing.neighborhood, listing.city, typeLabel(listing), listing.type === "s0" ? "studio" : ""].join(" "));
     const terms = normalize(filters.q).split(/[\s,]+/).filter(Boolean);
     if (!terms.every((term) => haystack.includes(term))) return false;
   }
@@ -118,7 +134,7 @@ function comfortShort(id: ComfortId) {
 // Chips shown under the search bar on P08: only the active filters.
 export function activeFilterChips(filters: ListingFilters) {
   const chips: string[] = [];
-  if (filters.min !== null || filters.max !== null) chips.push(`${filters.min ?? BUDGET_MIN}–${filters.max ?? BUDGET_MAX} TND`);
+  if (hasBudgetFilter(filters)) chips.push(budgetLabel(filters));
   if (filters.month !== null) chips.push(MONTH_LABELS[filters.month]);
   filters.types.forEach((type) => chips.push(LISTING_TYPE_LABELS[type]));
   filters.comfort.forEach((id) => chips.push(comfortShort(id)));
@@ -127,11 +143,21 @@ export function activeFilterChips(filters: ListingFilters) {
   return chips;
 }
 
-// "Septembre · S+0 · Vérifié · Meublé" summary on P07.
+// "300–900 TND", "Jusqu’à 900 TND", "Dès 300 TND".
+export function budgetLabel(filters: Pick<ListingFilters, "min" | "max">) {
+  const { min, max } = budgetBounds(filters);
+  if (min !== null && max !== null) return `${min}–${max} TND`;
+  return max !== null ? `Jusqu’à ${max} TND` : `Dès ${min} TND`;
+}
+
+// Every active filter, e.g. "300–900 TND · Septembre · S+0 · Vérifié · À moins de 15 min" (P07).
 export function filterSummary(filters: ListingFilters) {
   return [
+    ...(hasBudgetFilter(filters) ? [budgetLabel(filters)] : []),
     ...(filters.month !== null ? [MONTH_LABELS[filters.month]] : []),
     ...filters.types.map((type) => LISTING_TYPE_LABELS[type]),
     ...filters.comfort.map(comfortShort),
+    ...(filters.near ? ["À moins de 15 min"] : []),
+    ...(filters.now ? ["Disponible maintenant"] : []),
   ];
 }
