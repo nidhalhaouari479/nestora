@@ -5,4 +5,6 @@ export type University = {
   areas: string[];
   image: string;
   imagePosition: string;
+  // Partner faculty: discount on the rent once the student's faculty is verified.
+  partner?: { discountPct: number; discountMonths: number } | null;
 };

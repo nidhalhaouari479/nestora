@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 
-// Same list as public.notification_type (migration 202611090005). Every notification is created
+// Same list as public.notification_type (migrations 202611090005, 202611250001, 202611250003). Every notification is created
 // by the database; the app only reads them and maps each type to a category, icon and colour.
 export type NotificationType =
   | "visit_requested" | "visit_confirmed" | "visit_cancelled" | "visit_completed"
@@ -11,6 +11,7 @@ export type NotificationType =
   | "booking_submitted" | "payment_verified" | "payment_rejected"
   | "case_contract" | "case_move_in" | "case_closed" | "case_cancelled"
   | "password_changed" | "phone_changed" | "email_changed"
+  | "wallet_credit" | "verification_approved" | "verification_rejected"
   | "announcement";
 
 export type NotificationCategory = "visits" | "holds" | "payments" | "account" | "nestora";
@@ -49,6 +50,9 @@ export const NOTIFICATION_TYPES: Record<NotificationType, { category: Notificati
   password_changed: { category: "account", tone: "sand", icon: "lock", label: "Sécurité" },
   phone_changed: { category: "account", tone: "sand", icon: "phone", label: "Téléphone" },
   email_changed: { category: "account", tone: "sand", icon: "mail", label: "E-mail" },
+  wallet_credit: { category: "payments", tone: "teal", icon: "wallet", label: "Portefeuille" },
+  verification_approved: { category: "account", tone: "teal", icon: "badge-check", label: "Vérification" },
+  verification_rejected: { category: "account", tone: "alert", icon: "x-circle", label: "Vérification refusée" },
   announcement: { category: "nestora", tone: "blue", icon: "megaphone", label: "Nestora" },
 };
 

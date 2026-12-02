@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { AppShell } from "@/shared/presentation/components/AppShell";
+import { StartButton } from "@/features/auth/presentation/StartButton";
 
 export default function WelcomePage() {
   return (
@@ -16,7 +16,7 @@ export default function WelcomePage() {
         <section className="welcome-bottom">
           <p>Des logements vérifiés, des prix clairs et un parcours guidé jusqu’à ton emménagement.</p>
           <div className="welcome-actions">
-            <Link className="primary-button" href="/auth"><ArrowRight size={18} />Commencer</Link>
+            <StartButton />
             <Link className="secondary-button" href="/explore">Explorer sans compte</Link>
           </div>
           <Link className="welcome-login" href="/auth/login">Déjà un compte ? <b>Se connecter</b></Link>

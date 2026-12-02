@@ -2,6 +2,7 @@
 
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 import type { Gender } from "@/features/auth/application/credentials";
+import { invalidateVerificationBadge } from "@/features/verification/application/verification";
 
 // The signed-in student's own profile (RLS: a student reads only their row).
 export type StudentProfile = {
@@ -20,7 +21,10 @@ export type StudentProfile = {
   created_at: string;
 };
 
-export type University = { id: string; name: string };
+export type University = {
+  id: string; name: string; short_name?: string | null; areas?: string[] | null; image_url?: string | null; image_position?: string | null;
+  is_partner?: boolean; partner_discount_pct?: number | null; partner_discount_months?: number | null;
+};
 
 export const CHANNEL_LABELS: Record<StudentProfile["preferred_channel"], string> = { whatsapp: "WhatsApp", sms: "SMS" };
 
@@ -37,7 +41,8 @@ export async function loadProfile(): Promise<StudentProfile | null> {
 }
 
 export async function loadUniversities(): Promise<University[]> {
-  const { data } = await getSupabaseBrowserClient().from("universities").select("id, name").eq("is_active", true).order("sort_order");
+  // "*": the partner columns may not exist yet (migration 202611250009).
+  const { data } = await getSupabaseBrowserClient().from("universities").select("*").eq("is_active", true).order("sort_order");
   return (data ?? []) as University[];
 }
 
@@ -74,4 +79,5 @@ export async function loadSuspension(): Promise<string | null> {
 
 export async function signOut() {
   await getSupabaseBrowserClient().auth.signOut();
+  invalidateVerificationBadge();
 }

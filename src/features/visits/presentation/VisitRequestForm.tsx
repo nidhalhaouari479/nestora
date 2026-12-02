@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarDays, Loader2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
+import { IDENTITY_REQUIRED_MESSAGE, useIdentityReady } from "@/features/verification/application/verification";
+import { IdentityGate } from "@/features/verification/presentation/IdentityGate";
 import { useActiveVisit } from "../application/active-visit";
 import { SlotActivity } from "./SlotActivity";
 import { VisitQuotaNote } from "./VisitQuotaNote";
@@ -19,6 +21,7 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
   const router = useRouter();
   const days = useMemo(() => upcomingVisitDays(clock.today), [clock.today]);
   const activeVisit = useActiveVisit(listingId);
+  const identity = useIdentityReady();
   const [choices, setChoices] = useState<Choices>({});
   const [page, setPage] = useState(0);
   const pendingDayRef = useRef<string | null>(null);
@@ -26,7 +29,7 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
   const daysRef = useRef<HTMLDivElement>(null);
   const [daysEdge, setDaysEdge] = useState({ start: true, end: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ message: string; needsAccount?: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; needsAccount?: boolean; needsIdentity?: boolean } | null>(null);
 
   // Fewer free days than required: the student proposes all of them.
   const requiredDays = Math.min(VISIT_REQUIRED_DAYS, days.filter((day) => available[day.iso]?.length).length);
@@ -140,6 +143,10 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
         slot_start: proposals[0].start,
         slot_end: proposals[0].end,
       } as never);
+      if (error?.message === "identity_required") {
+        setFeedback({ message: IDENTITY_REQUIRED_MESSAGE, needsIdentity: true });
+        return;
+      }
       if (error) {
         const known = ["visites actives", "demande de visite en cours", "jours", "créneau", "Créneau", "dates", "disponible", "Choisis"].some((word) => error.message.includes(word));
         setFeedback({ message: known ? error.message : "Impossible d’envoyer ta demande. Réessaie dans un instant." });
@@ -152,6 +159,9 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
       setIsSubmitting(false);
     }
   }
+
+  // Identity document required before any visit request (checked again by the database).
+  if (identity === "missing" && !listingId.startsWith("demo-")) return <IdentityGate action="visit" />;
 
   return (
     <>
@@ -240,7 +250,7 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
 
       {feedback && (
         <p role="alert" className="auth-feedback error visit-feedback">
-          {feedback.message} {feedback.needsAccount && <Link href="/auth">Créer mon compte</Link>}
+          {feedback.message} {feedback.needsAccount && <Link href="/auth">Créer mon compte</Link>}{feedback.needsIdentity && <Link href="/profil/verification#identity">Vérifier mon identité</Link>}
         </p>
       )}
 

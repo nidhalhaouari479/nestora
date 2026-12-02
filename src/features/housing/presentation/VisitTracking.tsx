@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { CalendarX2, Loader2, X } from "lucide-react";
+import { Dialog } from "@/features/holds/presentation/Dialog";
+import { VisitAppointment } from "./VisitAppointment";
 import { formatVisitDate } from "@/features/visits/application/visit-dates";
 import { VISIT_LABELS, cancelMyVisit, formatDateTime, isActiveVisit, type MyVisit } from "../application/my-housing";
 import { dayPart, isPendingVisit, listDays, shortDate, useMyHousing } from "../application/use-my-housing";
@@ -35,18 +38,20 @@ function steps(visit: MyVisit): Step[] {
 
 function Tracking({ visit, onCancelled }: { visit: MyVisit; onCancelled: () => Promise<void> }) {
   const [cancelling, setCancelling] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const status = VISIT_LABELS[visit.status];
   const pending = isPendingVisit(visit);
 
   async function cancel() {
-    if (!window.confirm(`Annuler la visite de « ${visit.listing.title} » ?`)) return;
     setCancelling(true);
     setError(null);
     try {
       await cancelMyVisit(visit.id);
+      setAsking(false);
       await onCancelled();
     } catch (cause) {
+      setAsking(false);
       setError(cause instanceof Error && cause.message.includes("annulée") ? cause.message : "Impossible d’annuler la visite. Réessaie dans un instant.");
     } finally {
       setCancelling(false);
@@ -56,7 +61,7 @@ function Tracking({ visit, onCancelled }: { visit: MyVisit; onCancelled: () => P
   const heading = pending
     ? { title: "Nous organisons ton rendez-vous.", text: `Tes ${visit.proposed_slots.length > 1 ? `${visit.proposed_slots.length} disponibilités sont enregistrées` : "disponibilité est enregistrée"}. La confirmation finale sera ajoutée ici.` }
     : visit.status === "confirmed"
-      ? { title: "Ton rendez-vous est confirmé.", text: "Retrouve l’adresse, l’accès Google Maps et ajoute la visite à ton agenda." }
+      ? { title: "Ton rendez-vous est confirmé.", text: "Voici la date, l’heure et l’adresse de ta visite. Ajoute-la à ton agenda pour ne pas l’oublier." }
       : visit.status === "completed"
         ? { title: "Visite effectuée.", text: "Tu peux poser une option ou réserver ce logement depuis sa fiche." }
         : { title: "Demande annulée.", text: "Cette demande ne compte plus dans tes visites actives." };
@@ -75,6 +80,8 @@ function Tracking({ visit, onCancelled }: { visit: MyVisit; onCancelled: () => P
       <h1 className="mh-big-title">{heading.title}</h1>
       <p className="mh-lead">{heading.text}</p>
 
+      {(visit.status === "confirmed" || visit.status === "completed") && <VisitAppointment visit={visit} />}
+
       {visit.status !== "cancelled" && <section className="mh-card"><Timeline steps={steps(visit)} label="Suivi de la visite" /></section>}
 
       <section className="mh-card" aria-labelledby="mh-dispos">
@@ -86,20 +93,36 @@ function Tracking({ visit, onCancelled }: { visit: MyVisit; onCancelled: () => P
         </ul>
       </section>
 
-      {visit.status === "confirmed" && <Link href={`/visites/${visit.id}`} className="primary-button mh-cta">Voir le rendez-vous et l’adresse</Link>}
       {visit.status === "completed" && visit.listing.is_published && <Link href={`/logements/${visit.listing.slug}`} className="primary-button mh-cta">Revoir le logement</Link>}
 
       {error && <p role="alert" className="auth-feedback error">{error}</p>}
       <Notice tone="teal">Cette demande ne bloque pas le reste de l’app : tu peux continuer à explorer.</Notice>
 
+      {isActiveVisit(visit.status) && (
+        <button type="button" className="visit-cancel-button" onClick={() => setAsking(true)} disabled={cancelling}>
+          <CalendarX2 size={18} aria-hidden="true" />Annuler la visite
+        </button>
+      )}
+
       <div className="mh-foot">
         <small>Demandée le {formatDateTime(visit.created_at)}</small>
-        {isActiveVisit(visit.status) && (
-          <button type="button" className="text-button housing-cancel" onClick={cancel} disabled={cancelling}>
-            {cancelling ? "Annulation…" : "Annuler la visite"}
-          </button>
-        )}
       </div>
+
+      {asking && (
+        <Dialog title="Annuler cette visite ?" variant="sheet" icon={<CalendarX2 size={28} />} onClose={() => { if (!cancelling) setAsking(false); }}>
+          <button type="button" className="sheet-close" onClick={() => setAsking(false)} disabled={cancelling} aria-label="Fermer"><X size={20} aria-hidden="true" /></button>
+          <p className="dialog-text">
+            {visit.status === "confirmed"
+              ? `Ton rendez-vous pour « ${visit.listing.title} » sera libéré.`
+              : `Ta demande pour « ${visit.listing.title} » sera retirée.`}{" "}
+            Une visite annulée avant le rendez-vous ne compte pas dans tes visites gratuites.
+          </p>
+          <button type="button" className="danger-button dialog-button" onClick={cancel} disabled={cancelling}>
+            {cancelling && <Loader2 className="spin-icon" size={18} aria-hidden="true" />}Oui, annuler la visite
+          </button>
+          <button type="button" className="secondary-button dialog-button" onClick={() => setAsking(false)} disabled={cancelling}>Garder ma visite</button>
+        </Dialog>
+      )}
     </>
   );
 }

@@ -9,6 +9,8 @@ import { HoldStatusGate } from "./HoldStatusGate";
 import { InstantBookingSheet } from "./InstantBookingSheet";
 import { useHold } from "./useHold";
 import { VisitRequestButton } from "@/features/visits/presentation/VisitRequestButton";
+import { useIdentityReady } from "@/features/verification/application/verification";
+import { IdentityGate } from "@/features/verification/presentation/IdentityGate";
 
 // P21 — Instant Booking or request a visit; P22A while the booking is saved.
 export function ConfirmChoice({ id }: { id: string }) {
@@ -16,6 +18,8 @@ export function ConfirmChoice({ id }: { id: string }) {
   const { state, refresh } = useHold(id);
   const [sheet, setSheet] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [needIdentity, setNeedIdentity] = useState(false);
+  const identity = useIdentityReady();
 
   if (state.status !== "ready") return <HoldStatusGate state={state} onRetry={refresh} />;
   const { hold } = state;
@@ -61,8 +65,10 @@ export function ConfirmChoice({ id }: { id: string }) {
           <span className="choice-icon tone-coral"><Zap size={24} aria-hidden="true" /></span>
           <p><strong>Instant Booking</strong>Verse un montant de sécurité, envoie la preuve et lance la validation de ton dossier.</p>
         </div>
-        <button type="button" className="primary-button" onClick={() => setSheet(true)}>Instant Booking</button>
+        <button type="button" className="primary-button" disabled={identity === "checking"}
+          onClick={() => (identity === "missing" ? setNeedIdentity(true) : setSheet(true))}>Instant Booking</button>
       </section>
+      {needIdentity && <IdentityGate action="booking" />}
 
       <section className="choice-card">
         <div>

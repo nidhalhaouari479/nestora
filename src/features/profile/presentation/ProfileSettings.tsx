@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Loader2, Lock, Mail } from "lucide-react";
 import { GENDER_OPTIONS, PASSWORD_MIN_LENGTH, formatPhone, isValidPhone, normalizePhone, type Gender } from "@/features/auth/application/credentials";
 import { PasswordField } from "@/features/auth/presentation/PasswordField";
+import { FacultyPicker } from "./FacultyPicker";
 import { CHANNEL_LABELS, changePassword, loadProfile, loadUniversities, updateProfile, type StudentProfile, type University } from "../application/profile";
 
 type Status = { kind: "ok" | "error"; text: string } | null;
@@ -88,13 +89,17 @@ function InfoForm({ profile, universities, onSaved }: { profile: StudentProfile;
         ))}
       </fieldset>
 
-      <label className="pf-field">
-        <span>Faculté</span>
-        <select value={universityId} onChange={(event) => setUniversityId(event.target.value)}>
-          <option value="">Non renseignée</option>
-          {universities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
+      <FacultyPicker universities={universities} value={universityId} onChange={setUniversityId} />
+      {(() => {
+        const chosen = universities.find((item) => item.id === universityId);
+        if (!chosen?.is_partner) return null;
+        return (
+          <p className="mh-notice tone-sand partner-notice">
+            <span aria-hidden="true">★</span>
+            <span><strong>{chosen.name} est partenaire de Nestora</strong> : −{Number(chosen.partner_discount_pct)} % sur ton loyer pendant {chosen.partner_discount_months} mois, une fois ta faculté vérifiée.</span>
+          </p>
+        );
+      })()}
 
       {status && <p role={status.kind === "error" ? "alert" : "status"} className={`pf-status is-${status.kind}`}>{status.kind === "ok" && <Check size={16} aria-hidden="true" />}{status.text}</p>}
       <button type="submit" className="primary-button pf-submit" disabled={busy}>

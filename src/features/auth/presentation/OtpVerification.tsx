@@ -46,9 +46,10 @@ export function OtpVerification() {
 
   useEffect(() => {
     if (status !== "success") return;
-    const timer = window.setTimeout(() => router.push("/onboarding/university"), 900);
+    const next = profile?.returnTo?.startsWith("/profil") ? profile.returnTo : "/onboarding/university";
+    const timer = window.setTimeout(() => router.push(next), 900);
     return () => window.clearTimeout(timer);
-  }, [status, router]);
+  }, [status, router, profile]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -87,8 +87,10 @@ export function UniversityPicker({ universities }: { universities: University[] 
                 <span className="university-thumb" aria-hidden="true"
                   style={{ backgroundImage: `url('${university.image}')`, backgroundPosition: university.imagePosition }} />
                 <span className="university-text">
-                  <strong>{university.name}</strong>
-                  <span>{university.areas.join(" · ")}</span>
+                  <strong>{university.name}{university.partner && <span className="partner-star" aria-label="Faculté partenaire"> ★</span>}</strong>
+                  {university.partner
+                    ? <span className="partner-line">Partenaire Nestora · −{university.partner.discountPct} % sur ton loyer pendant {university.partner.discountMonths} mois</span>
+                    : <span>{university.areas.join(" · ")}</span>}
                 </span>
                 {isSelected
                   ? <span className="university-check"><Check size={20} strokeWidth={3} /></span>

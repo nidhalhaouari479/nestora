@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Check, FileCheck2, Landmark, Loader2, Upload, X } from "lucide-react";
 import { useAppSettings } from "@/shared/application/app-settings";
+import { applyReferralCode, checkReferralCode, formatTnd, normalizeCode, REFERRAL_MESSAGES } from "@/features/wallet/application/wallet";
 import { PROOF_MAX_BYTES, PROOF_TYPES, submitInstantBooking } from "../application/holds";
 import { Dialog } from "./Dialog";
 
@@ -22,6 +23,7 @@ export function InstantBookingSheet({ holdId, minimum, onClose, onDone }: Props)
   const [payer, setPayer] = useState("");
   const [amount, setAmount] = useState("");
   const [proof, setProof] = useState<File | null>(null);
+  const [referral, setReferral] = useState("");
   const [matches, setMatches] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -50,13 +52,25 @@ export function InstantBookingSheet({ holdId, minimum, onClose, onDone }: Props)
     if (!Number.isFinite(value) || value < minimum) next.amount = `Le montant minimum est de ${minimum} TND.`;
     if (!proof) next.proof = "Ajoute la preuve de paiement.";
     if (!matches) next.matches = "Confirme que le nom correspond au reçu.";
+    if (referral && referral.length !== 6) next.referral = REFERRAL_MESSAGES.format;
     setErrors(next);
     setFailure(null);
     if (Object.keys(next).length) return;
 
     setBusy(true);
     try {
+      // The referral code is checked before the booking so a typo never blocks it afterwards.
+      if (referral) {
+        const check = await checkReferralCode(referral);
+        if (!check.valid) {
+          setErrors({ referral: REFERRAL_MESSAGES[check.reason] });
+          return;
+        }
+      }
       const result = await submitInstantBooking(holdId, payer.trim(), value, proof!);
+      if (referral) {
+        await applyReferralCode(result.case_id, referral).catch((cause) => console.warn("[referral]", cause));
+      }
       onDone(result);
     } catch (cause) {
       setFailure(cause instanceof Error ? cause.message : "Impossible d’envoyer ton Instant Booking. Réessaie.");
@@ -104,6 +118,14 @@ export function InstantBookingSheet({ holdId, minimum, onClose, onDone }: Props)
           <input ref={fileInput} type="file" accept={PROOF_TYPES.join(",")} hidden onChange={(event) => pickFile(event.target.files?.[0])} />
         </div>
         {errors.proof && <small role="alert" className="booking-error">{errors.proof}</small>}
+
+        <label className="booking-field">
+          <span>Code de parrainage <span className="booking-hint">(facultatif)</span></span>
+          <input className="booking-code" value={referral} onChange={(event) => setReferral(normalizeCode(event.target.value))}
+            placeholder="Ex. 123K34" maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} aria-invalid={Boolean(errors.referral)} />
+          {errors.referral ? <small role="alert">{errors.referral}</small>
+            : settings && settings.referralUserReward > 0 && <span className="booking-hint">Tu reçois {formatTnd(settings.referralUserReward)} dans ton portefeuille dès que ton paiement est confirmé.</span>}
+        </label>
 
         <label className="hold-consent compact">
           <input type="checkbox" checked={matches} onChange={(event) => setMatches(event.target.checked)} />
