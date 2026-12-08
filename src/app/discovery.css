@@ -1067,3 +1067,14 @@
 .visit-cancel-button:hover { border-color: #e3a294; background: #fbe6e0; }
 .visit-cancel-button:active { transform: scale(.99); }
 .visit-cancel-button:disabled { opacity: .6; }
+/* Visite active : « Changer la date » + « Annuler » (liste Mes visites et suivi d'une visite). */
+.visit-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.visit-actions.is-compact { gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #efe4d6; }
+.visit-action-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 12px; border: 1.5px solid #163d50; border-radius: 16px; background: #fdf9f2; color: #163d50; font-size: 14.5px; font-weight: 700; text-align: center; transition: background .15s, border-color .15s, transform .1s; }
+.visit-action-button:hover { background: #f3ece1; }
+.visit-action-button:active { transform: scale(.98); }
+.visit-action-button:focus-visible { outline: 3px solid #337ca6; outline-offset: 2px; }
+.visit-action-button:disabled { opacity: .6; }
+.visit-action-button.is-danger { border-color: #efc9c0; background: #fdf3f0; color: #b0392f; }
+.visit-action-button.is-danger:hover { border-color: #e3a294; background: #fbe6e0; }
+.visit-actions.is-compact .visit-action-button { min-height: 42px; border-radius: 13px; font-size: 13.5px; }

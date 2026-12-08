@@ -12,12 +12,13 @@ import { SlotActivity } from "./SlotActivity";
 import { VisitQuotaNote } from "./VisitQuotaNote";
 import { VISIT_REQUIRED_DAYS, VISIT_SLOTS, formatVisitDate, upcomingVisitDays, type AvailableSlots, type VisitActivity, type VisitClock, type VisitSlotId } from "../application/visit-dates";
 
-type Props = { listingId: string; slug: string; clock: VisitClock; available: AvailableSlots; activity: VisitActivity };
+// rescheduleId: the student changes the dates of this existing visit request instead of creating a new one.
+type Props = { listingId: string; slug: string; clock: VisitClock; available: AvailableSlots; activity: VisitActivity; rescheduleId?: string };
 
 // Selected day (ISO date) → chosen slot, or null while the student has not picked one yet.
 type Choices = Record<string, VisitSlotId | null>;
 
-export function VisitRequestForm({ listingId, slug, clock, available, activity }: Props) {
+export function VisitRequestForm({ listingId, slug, clock, available, activity, rescheduleId }: Props) {
   const router = useRouter();
   const days = useMemo(() => upcomingVisitDays(clock.today), [clock.today]);
   const activeVisit = useActiveVisit(listingId);
@@ -36,7 +37,7 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
   const selected = Object.keys(choices).sort();
   const missingSlots = selected.filter((iso) => !choices[iso]).length;
   const missingDays = requiredDays - selected.length;
-  const alreadyRequested = activeVisit === "requested";
+  const alreadyRequested = !rescheduleId && activeVisit === "requested";
   const ready = !alreadyRequested && requiredDays > 0 && missingDays === 0 && missingSlots === 0;
 
   function toggleDay(iso: string) {
@@ -132,6 +133,19 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         setFeedback({ message: "Crée ton compte pour envoyer ta demande de visite.", needsAccount: true });
+        return;
+      }
+      if (rescheduleId) {
+        // Same checks as a new request (database trigger); the request goes back to "Demandée".
+        const { error } = await supabase.rpc("student_reschedule_visit", { p_id: rescheduleId, p_slots: proposals } as never);
+        if (error) {
+          const known = ["modifiée", "jours", "créneau", "Créneau", "disponible", "Choisis", "Un seul"].some((word) => error.message.includes(word));
+          const missing = error.code === "PGRST202" || error.message.includes("student_reschedule_visit");
+          setFeedback({ message: missing ? "Le changement de date n’est pas encore disponible. Réessaie plus tard." : known ? error.message : "Impossible d’envoyer tes nouvelles dates. Réessaie dans un instant." });
+          return;
+        }
+        router.push(`/mon-logement/visites/${rescheduleId}`);
+        router.refresh();
         return;
       }
       // preferred_dates and slot_start / slot_end are derived from proposed_slots by the database.
@@ -239,7 +253,9 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
 
       <div className="manual-note">
         <CalendarDays size={22} aria-hidden="true" />
-        <p><strong>Confirmation manuelle</strong><span>Notre équipe retient une de tes dates. Le créneau final apparaîtra dans Mon logement.</span></p>
+        {rescheduleId
+          ? <p><strong>Nouvelle confirmation</strong><span>Ton ancien rendez-vous est libéré. Notre équipe retient une de tes nouvelles dates, qui apparaîtra dans Mon logement.</span></p>
+          : <p><strong>Confirmation manuelle</strong><span>Notre équipe retient une de tes dates. Le créneau final apparaîtra dans Mon logement.</span></p>}
       </div>
 
       {alreadyRequested && (
@@ -264,7 +280,9 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity }
           ? `Choisis encore ${missingDays} jour${missingDays > 1 ? "s" : ""}`
           : missingSlots > 0
             ? `Choisis encore ${missingSlots} créneau${missingSlots > 1 ? "x" : ""}`
-            : `Envoyer mes ${requiredDays} disponibilité${requiredDays > 1 ? "s" : ""}`}
+            : rescheduleId
+              ? `Envoyer mes nouvelles disponibilités`
+              : `Envoyer mes ${requiredDays} disponibilité${requiredDays > 1 ? "s" : ""}`}
       </button>
     </>
   );

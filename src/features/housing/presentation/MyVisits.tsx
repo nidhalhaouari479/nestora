@@ -7,8 +7,9 @@ import { VISIT_LABELS, isActiveVisit, type MyVisit } from "../application/my-hou
 import { MAX_ACTIVE_VISITS, isPendingVisit, listDays, shortDate, useMyHousing } from "../application/use-my-housing";
 import { HousingGate, Notice, Pill, Thumb } from "./HousingParts";
 import { VisitQuotaNote } from "@/features/visits/presentation/VisitQuotaNote";
+import { VisitActions } from "./VisitActions";
 
-function VisitRow({ visit }: { visit: MyVisit }) {
+function VisitRow({ visit, onChanged }: { visit: MyVisit; onChanged: () => Promise<void> }) {
   const status = VISIT_LABELS[visit.status];
   const pending = isPendingVisit(visit);
   const subtitle = pending
@@ -35,12 +36,13 @@ function VisitRow({ visit }: { visit: MyVisit }) {
       {visit.status === "confirmed" && <p className="mh-strip tone-teal"><CalendarDays size={16} aria-hidden="true" />Adresse et accès Google Maps disponibles.</p>}
       {visit.status === "completed" && visit.confirmed_date && <p className="mh-strip tone-muted"><CalendarDays size={16} aria-hidden="true" />Visite effectuée le {formatVisitDate(visit.confirmed_date)}.</p>}
       {visit.status === "cancelled" && <p className="mh-strip tone-muted"><XCircle size={16} aria-hidden="true" />Demande annulée.</p>}
+      <VisitActions visit={visit} onChanged={onChanged} compact />
     </li>
   );
 }
 
 export function MyVisits() {
-  const { state, retry } = useMyHousing();
+  const { state, retry, refresh } = useMyHousing();
   return (
     <HousingGate state={state} retry={retry}>
       {({ visits }) => {
@@ -65,13 +67,13 @@ export function MyVisits() {
                 <Link href="/explore" className="secondary-button">Explorer les logements</Link>
               </section>
             ) : (
-              <ul className="mh-stack">{active.map((visit) => <VisitRow key={visit.id} visit={visit} />)}</ul>
+              <ul className="mh-stack">{active.map((visit) => <VisitRow key={visit.id} visit={visit} onChanged={refresh} />)}</ul>
             )}
 
             {past.length > 0 && (
               <section aria-labelledby="mh-past-visits">
                 <h2 id="mh-past-visits" className="mh-section-title">Historique</h2>
-                <ul className="mh-stack">{past.map((visit) => <VisitRow key={visit.id} visit={visit} />)}</ul>
+                <ul className="mh-stack">{past.map((visit) => <VisitRow key={visit.id} visit={visit} onChanged={refresh} />)}</ul>
               </section>
             )}
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { BrandMark } from "@/shared/presentation/components/BrandMark";
+import { SplashRedirect } from "./SplashRedirect";
 
 export default function SplashPage() {
   return (
@@ -13,6 +14,7 @@ export default function SplashPage() {
         </div>
         <div className="splash-photo" role="img" aria-label="Vue sur les maisons blanches et la mer à Tunis" />
         <Link aria-label="Continuer vers la page bienvenue" href="/welcome" className="splash-link" />
+        <SplashRedirect href="/welcome" />
       </main>
     </AppShell>
   );

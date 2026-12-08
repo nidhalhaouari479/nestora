@@ -42,7 +42,7 @@ export async function loadProfile(): Promise<StudentProfile | null> {
 
 export async function loadUniversities(): Promise<University[]> {
   // "*": the partner columns may not exist yet (migration 202611250009).
-  const { data } = await getSupabaseBrowserClient().from("universities").select("*").eq("is_active", true).order("sort_order");
+  const { data } = await getSupabaseBrowserClient().from("universities").select("*").eq("is_active", true).order("sort_order").order("name");
   return (data ?? []) as University[];
 }
 
