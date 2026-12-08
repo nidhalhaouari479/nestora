@@ -32,29 +32,41 @@ function subscribe(callback: () => void) {
 
 const EMPTY: string[] = [];
 
+// Fired on every heart tap so the page can show "Logement retiré des favoris · Annuler".
+export const FAVORITE_TOAST_EVENT = "almadwell:favorite-toast";
+export type FavoriteToastDetail = { listingId: string; removed: boolean };
+
+async function persist(listingId: string, on: boolean) {
+  if (listingId.startsWith("demo-")) return;
+  try {
+    const supabase = getSupabaseBrowserClient();
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user.id;
+    if (!userId) return;
+    if (on) await supabase.from("favorites").upsert({ user_id: userId, listing_id: listingId } as never);
+    else await supabase.from("favorites").delete().eq("user_id", userId).eq("listing_id", listingId);
+  } catch {
+    // Local state stays the source of truth while offline.
+  }
+}
+
+// Saves or removes a favorite (device + Supabase when signed in). notify=false for "Annuler".
+export async function setFavorite(listingId: string, on: boolean, notify = true) {
+  const current = read().filter((id) => id !== listingId);
+  const next = on ? [...current, listingId] : current;
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(EVENT));
+  if (notify) {
+    window.dispatchEvent(new CustomEvent<FavoriteToastDetail>(FAVORITE_TOAST_EVENT, { detail: { listingId, removed: !on } }));
+  }
+  await persist(listingId, on);
+}
+
 // Favorites are kept locally and mirrored to `public.favorites` when the student is signed in.
 export function useFavorite(listingId: string) {
   const favorites = useSyncExternalStore(subscribe, snapshot, () => EMPTY);
   const isFavorite = favorites.includes(listingId);
-
-  const toggle = useCallback(async () => {
-    const next = isFavorite ? read().filter((id) => id !== listingId) : [...read(), listingId];
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event(EVENT));
-
-    if (listingId.startsWith("demo-")) return;
-    try {
-      const supabase = getSupabaseBrowserClient();
-      const { data } = await supabase.auth.getSession();
-      const userId = data.session?.user.id;
-      if (!userId) return;
-      if (isFavorite) await supabase.from("favorites").delete().eq("user_id", userId).eq("listing_id", listingId);
-      else await supabase.from("favorites").upsert({ user_id: userId, listing_id: listingId } as never);
-    } catch {
-      // Local state stays the source of truth while offline.
-    }
-  }, [isFavorite, listingId]);
-
+  const toggle = useCallback(() => setFavorite(listingId, !isFavorite), [isFavorite, listingId]);
   return { isFavorite, toggle };
 }
 

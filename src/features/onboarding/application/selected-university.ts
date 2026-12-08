@@ -9,3 +9,8 @@ export async function getSelectedUniversityFromCookie() {
     ?? universities.find((university) => university.id === DEFAULT_UNIVERSITY_ID)
     ?? universities[0];
 }
+
+// False for a new student who has not chosen a university yet (the default one is then used).
+export async function hasChosenUniversity() {
+  return Boolean((await cookies()).get(UNIVERSITY_COOKIE)?.value);
+}

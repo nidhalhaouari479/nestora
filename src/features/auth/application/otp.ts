@@ -15,7 +15,7 @@ function errorMessage(error: { status?: number; code?: string }) {
   return "Une erreur est survenue. Réessaie dans un instant.";
 }
 
-// Asks the Nestora server to email a new code (sent through our SMTP, never a link).
+// Asks the AlmaDwell server to email a new code (sent through our SMTP, never a link).
 export async function resendSignupCode(email: string): Promise<OtpResult & { codeLength?: number }> {
   try {
     const response = await fetch("/api/auth/resend-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });

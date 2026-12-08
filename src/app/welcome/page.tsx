@@ -1,26 +1,29 @@
 import Link from "next/link";
 import { AppShell } from "@/shared/presentation/components/AppShell";
+import { Wordmark } from "@/shared/presentation/components/BrandMark";
+import { getT } from "@/shared/i18n/server";
 import { StartButton } from "@/features/auth/presentation/StartButton";
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  const t = await getT();
   return (
     <AppShell>
       <main className="welcome-screen">
         <section className="welcome-hero">
-          <p className="welcome-brand">nestora</p>
+          <p className="welcome-brand"><Wordmark onDark /></p>
           <div className="welcome-heading">
-            <span className="photo-badge">Vérifié · Près de ton campus</span>
-            <h1>Trouve le lieu où ta vie étudiante commence.</h1>
+            <span className="photo-badge">{t("Vérifié · Près de ton campus")}</span>
+            <h1>{t("Trouve le lieu où ta vie étudiante commence.")}</h1>
           </div>
         </section>
         <section className="welcome-bottom">
-          <p>Des logements vérifiés, des prix clairs et un parcours guidé jusqu’à ton emménagement.</p>
+          <p>{t("Des logements vérifiés, des prix clairs et un parcours guidé jusqu’à ton emménagement.")}</p>
           <div className="welcome-actions">
             <StartButton />
-            <Link className="secondary-button" href="/explore">Explorer sans compte</Link>
+            <Link className="secondary-button" href="/explore">{t("Explorer sans compte")}</Link>
           </div>
-          <Link className="welcome-login" href="/auth/login">Déjà un compte ? <b>Se connecter</b></Link>
-          <p className="welcome-language">Français · AR</p>
+          <Link className="welcome-login" href="/auth/login">{t("Déjà un compte ?")} <b>{t("Se connecter")}</b></Link>
+          <p className="welcome-language">Français · English · العربية</p>
         </section>
       </main>
     </AppShell>

@@ -1,4 +1,4 @@
-# Nestora · Storefront (application étudiante)
+# AlmaDwell · Storefront (application étudiante)
 
 Application Next.js 16 mobile-first : onboarding (P01 → P04) et découverte des logements (P05A → P13).
 Le portail équipe se trouve dans `../backoffice`.

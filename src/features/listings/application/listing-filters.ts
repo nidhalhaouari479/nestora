@@ -20,6 +20,7 @@ export const TYPE_OPTIONS: ListingType[] = ["s0", "s1", "s2", "s3", "private_roo
 
 export type ListingFilters = {
   q: string;
+  zone: string; // quartier choisi dans « Où souhaitez-vous vivre ? » ("" = toutes les zones)
   min: number | null;
   max: number | null;
   month: number | null; // 0-11
@@ -29,7 +30,7 @@ export type ListingFilters = {
   now: boolean; // disponible maintenant
 };
 
-export const EMPTY_FILTERS: ListingFilters = { q: "", min: null, max: null, month: null, types: [], comfort: [], near: false, now: false };
+export const EMPTY_FILTERS: ListingFilters = { q: "", zone: "", min: null, max: null, month: null, types: [], comfort: [], near: false, now: false };
 
 type Params = Record<string, string | string[] | undefined> | URLSearchParams;
 
@@ -62,6 +63,7 @@ export function parseFilters(params: Params): ListingFilters {
   const budget = budgetBounds({ min: readNumber(params, "min"), max: readNumber(params, "max") });
   return {
     q: read(params, "q").trim(),
+    zone: read(params, "zone").trim(),
     min: budget.min,
     max: budget.max,
     month: month !== null && month >= 0 && month <= 11 ? month : null,
@@ -75,6 +77,7 @@ export function parseFilters(params: Params): ListingFilters {
 export function serializeFilters(filters: ListingFilters) {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
+  if (filters.zone) params.set("zone", filters.zone);
   const budget = budgetBounds(filters);
   if (budget.min !== null) params.set("min", String(budget.min));
   if (budget.max !== null) params.set("max", String(budget.max));
@@ -105,6 +108,7 @@ export function matchesFilters(listing: Listing, filters: ListingFilters) {
   if (filters.types.length && !filters.types.includes(listing.type)) return false;
   if (filters.near && listing.walkMinutes > 15) return false;
   if (filters.now && listing.availableFrom > todayIso()) return false;
+  if (filters.zone && normalize(listing.neighborhood) !== normalize(filters.zone)) return false;
 
   const comfort: Record<ComfortId, boolean> = {
     verified: listing.verifiedOnsite,

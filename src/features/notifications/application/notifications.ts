@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 
-// Same list as public.notification_type (migrations 202611090005, 202611250001, 202611250003). Every notification is created
+// Same list as public.notification_type (migrations 202611090005, 202611250001, 202611250003, 202612080020, 202612080040). Every notification is created
 // by the database; the app only reads them and maps each type to a category, icon and colour.
 export type NotificationType =
-  | "visit_requested" | "visit_confirmed" | "visit_cancelled" | "visit_completed"
+  | "visit_requested" | "visit_confirmed" | "visit_cancelled" | "visit_completed" | "visit_alternatives"
   | "hold_placed" | "hold_final_window" | "hold_expired" | "hold_listing_rented" | "suspension_started"
   | "booking_submitted" | "payment_verified" | "payment_rejected"
   | "case_contract" | "case_move_in" | "case_closed" | "case_cancelled"
   | "password_changed" | "phone_changed" | "email_changed"
   | "wallet_credit" | "verification_approved" | "verification_rejected"
+  | "rent_cash_ready" | "rent_submitted" | "rent_validated" | "rent_correction" | "rent_collector_declared"
+  | "rent_delay_requested" | "rent_delay_granted" | "rent_delay_refused" | "rent_month_opened"
   | "announcement";
 
 export type NotificationCategory = "visits" | "holds" | "payments" | "account" | "nestora";
@@ -35,6 +37,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, { category: Notificati
   visit_confirmed: { category: "visits", tone: "teal", icon: "calendar-check", label: "Visite confirmée" },
   visit_cancelled: { category: "visits", tone: "neutral", icon: "calendar-x", label: "Visite annulée" },
   visit_completed: { category: "visits", tone: "teal", icon: "flag", label: "Visite effectuée" },
+  visit_alternatives: { category: "visits", tone: "sand", icon: "calendar", label: "Autres créneaux proposés" },
   hold_placed: { category: "holds", tone: "sand", icon: "clock", label: "Option activée" },
   hold_final_window: { category: "holds", tone: "alert", icon: "alarm", label: "Option bientôt expirée" },
   hold_expired: { category: "holds", tone: "alert", icon: "clock", label: "Option expirée" },
@@ -53,19 +56,29 @@ export const NOTIFICATION_TYPES: Record<NotificationType, { category: Notificati
   wallet_credit: { category: "payments", tone: "teal", icon: "wallet", label: "Portefeuille" },
   verification_approved: { category: "account", tone: "teal", icon: "badge-check", label: "Vérification" },
   verification_rejected: { category: "account", tone: "alert", icon: "x-circle", label: "Vérification refusée" },
-  announcement: { category: "nestora", tone: "blue", icon: "megaphone", label: "Nestora" },
+  // Rent (migration 202612080040), all linked to /mon-logement/loyer.
+  rent_month_opened: { category: "payments", tone: "blue", icon: "calendar", label: "Nouveau mois de loyer" },
+  rent_cash_ready: { category: "payments", tone: "sand", icon: "wallet", label: "Loyer prêt à remettre" },
+  rent_collector_declared: { category: "payments", tone: "blue", icon: "wallet", label: "Remise du loyer déclarée" },
+  rent_submitted: { category: "payments", tone: "blue", icon: "file", label: "Loyer transmis" },
+  rent_validated: { category: "payments", tone: "teal", icon: "badge-check", label: "Loyer validé" },
+  rent_correction: { category: "payments", tone: "alert", icon: "x-circle", label: "Correction du loyer" },
+  rent_delay_requested: { category: "payments", tone: "sand", icon: "clock", label: "Délai de paiement demandé" },
+  rent_delay_granted: { category: "payments", tone: "teal", icon: "calendar-check", label: "Délai de paiement accordé" },
+  rent_delay_refused: { category: "payments", tone: "alert", icon: "calendar-x", label: "Délai de paiement refusé" },
+  announcement: { category: "nestora", tone: "blue", icon: "megaphone", label: "AlmaDwell" },
 };
 
 export const NOTIFICATION_CATEGORIES: { id: NotificationCategory | "all"; label: string }[] = [
   { id: "all", label: "Toutes" },
   { id: "visits", label: "Visites" },
   { id: "holds", label: "Options" },
-  { id: "payments", label: "Paiements & dossier" },
+  { id: "payments", label: "Paiements, loyer & dossier" },
   { id: "account", label: "Compte" },
-  { id: "nestora", label: "Nestora" },
+  { id: "nestora", label: "AlmaDwell" },
 ];
 
-// Unknown type (newer database): shown as a Nestora message.
+// Unknown type (newer database): shown as a AlmaDwell message.
 export function typeInfo(type: string) {
   return NOTIFICATION_TYPES[type as NotificationType] ?? NOTIFICATION_TYPES.announcement;
 }
@@ -120,13 +133,13 @@ export function useUnreadNotifications() {
 }
 
 // "Aujourd’hui · 10:42", "Hier", "2 oct." (Tunis time).
-export function formatWhen(iso: string) {
+export function formatWhen(iso: string, t: (fr: string, vars?: Record<string, string | number>) => string = (fr, vars) => fr.replace(/\{(\w+)\}/g, (_, key: string) => String(vars?.[key] ?? ""))) {
   const zone = "Africa/Tunis";
   const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(date);
   const date = new Date(iso);
   const now = new Date();
   const time = new Intl.DateTimeFormat("fr-FR", { timeZone: zone, hour: "2-digit", minute: "2-digit" }).format(date);
-  if (day(date) === day(now)) return `Aujourd’hui · ${time}`;
-  if (day(date) === day(new Date(now.getTime() - 86_400_000))) return `Hier · ${time}`;
+  if (day(date) === day(now)) return t("Aujourd’hui · {time}", { time });
+  if (day(date) === day(new Date(now.getTime() - 86_400_000))) return t("Hier · {time}", { time });
   return new Intl.DateTimeFormat("fr-FR", { timeZone: zone, day: "numeric", month: "short" }).format(date);
 }

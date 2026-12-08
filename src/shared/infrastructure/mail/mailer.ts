@@ -8,7 +8,7 @@ function smtpConfig() {
     user: process.env.SMTP_USER ?? "",
     pass: process.env.SMTP_PASS ?? "",
     senderEmail: process.env.SMTP_SENDER_EMAIL ?? "",
-    senderName: process.env.SMTP_SENDER_NAME ?? "Nestora",
+    senderName: process.env.SMTP_SENDER_NAME ?? "AlmaDwell",
   };
 }
 

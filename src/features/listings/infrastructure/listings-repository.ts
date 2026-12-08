@@ -127,7 +127,7 @@ export async function getHomeListings(universityId: string | null) {
   const sections: HomeSection[] = highlights.map(({ code, name }) => ({
     code, name, listings: listings.filter((listing) => listing.features.some((feature) => feature.kind === "highlight" && feature.code === code)),
   }));
-  return { total: listings.length, sections };
+  return { total: listings.length, listings, sections };
 }
 
 export async function searchListings(universityId: string | null, filters: ListingFilters) {

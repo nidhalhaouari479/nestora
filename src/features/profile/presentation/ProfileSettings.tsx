@@ -96,7 +96,7 @@ function InfoForm({ profile, universities, onSaved }: { profile: StudentProfile;
         return (
           <p className="mh-notice tone-sand partner-notice">
             <span aria-hidden="true">★</span>
-            <span><strong>{chosen.name} est partenaire de Nestora</strong> : −{Number(chosen.partner_discount_pct)} % sur ton loyer pendant {chosen.partner_discount_months} mois, une fois ta faculté vérifiée.</span>
+            <span><strong>{chosen.name} est partenaire d’AlmaDwell</strong> : −{Number(chosen.partner_discount_pct)} % sur ton loyer pendant {chosen.partner_discount_months} mois, une fois ta faculté vérifiée.</span>
           </p>
         );
       })()}
@@ -168,7 +168,7 @@ export function ProfileSettings() {
     <>
       <InfoForm profile={profile} universities={universities} onSaved={setProfile} />
       <PasswordForm email={profile.email} />
-      <p className="mh-notice tone-blue"><Lock size={16} aria-hidden="true" /><span>Chaque modification est enregistrée dans l’historique de ton compte, consultable par l’équipe Nestora.</span></p>
+      <p className="mh-notice tone-blue"><Lock size={16} aria-hidden="true" /><span>Chaque modification est enregistrée dans l’historique de ton compte, consultable par l’équipe AlmaDwell.</span></p>
     </>
   );
 }

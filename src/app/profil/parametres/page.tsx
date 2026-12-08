@@ -1,20 +1,6 @@
-import type { Metadata } from "next";
-import { AppShell } from "@/shared/presentation/components/AppShell";
-import { BottomNav } from "@/shared/presentation/components/BottomNav";
-import { SubHeader } from "@/features/housing/presentation/HousingParts";
-import { ProfileSettings } from "@/features/profile/presentation/ProfileSettings";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Paramètres du compte" };
-
-// Name, phone, gender, contact channel, faculty and password. The e-mail cannot be changed.
+// Former « Paramètres du compte » page: now « Mes informations » (Profil V4).
 export default function ProfileSettingsPage() {
-  return (
-    <AppShell>
-      <main className="mh-screen">
-        <SubHeader title="Paramètres du compte" back="/profil" />
-        <ProfileSettings />
-      </main>
-      <BottomNav />
-    </AppShell>
-  );
+  redirect("/profil/informations");
 }

@@ -1,16 +1,20 @@
-export function BrandMark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizes = {
-    sm: "h-10 w-10",
-    md: "h-24 w-24",
-    lg: "h-[90px] w-[90px]",
-  };
+/* eslint-disable @next/next/no-img-element */
 
+// AlmaDwell logo (graduation-cap house). "full" adds the AlmaDwell lettering under the mark.
+export function BrandMark({ size = "md", variant = "mark" }: { size?: "sm" | "md" | "lg"; variant?: "mark" | "full" }) {
+  const sizes = { sm: 40, md: 96, lg: 112 };
+  const px = sizes[size];
+  if (variant === "full") {
+    return <img src="/brand/almadwell-logo.png" alt="AlmaDwell" width={px * 1.6} height={px * 1.25} className="brand-logo-full" />;
+  }
+  return <img src="/brand/almadwell-mark.png" alt="" aria-hidden="true" width={px} height={px} className="brand-logo-mark" />;
+}
+
+// Text wordmark used in headers: « Alma » navy + « Dwell » blue (white / cyan on dark surfaces).
+export function Wordmark({ onDark = false, className = "" }: { onDark?: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 84 84" className={`shrink-0 ${sizes[size]}`} fill="none" aria-hidden="true">
-      <rect width="84" height="84" rx="24" fill="#365D6D" />
-      <path d="M20 42C20 28 29 17 40 17C51 17 61 28 61 42" stroke="#FFFEFA" strokeWidth="5.5" />
-      <path d="M18 67V40M62 67V40" stroke="#FFFEFA" strokeWidth="6" />
-      <circle cx="40" cy="16" r="7" fill="#EF765C" />
-    </svg>
+    <span className={`ad-wordmark${onDark ? " on-dark" : ""}${className ? ` ${className}` : ""}`} role="img" aria-label="AlmaDwell">
+      <span className="ad-wordmark-alma">Alma</span><span className="ad-wordmark-dwell">Dwell</span>
+    </span>
   );
 }

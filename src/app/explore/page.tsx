@@ -1,104 +1,137 @@
 import Link from "next/link";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { BottomNav } from "@/shared/presentation/components/BottomNav";
-import { getSelectedUniversityFromCookie } from "@/features/onboarding/application/selected-university";
+import { getT } from "@/shared/i18n/server";
+import { getSelectedUniversityFromCookie, hasChosenUniversity } from "@/features/onboarding/application/selected-university";
 import { getHomeListings, type HomeSection } from "@/features/listings/infrastructure/listings-repository";
-import { HomeGreeting } from "@/features/listings/presentation/HomeGreeting";
+import type { Listing, ListingType } from "@/features/listings/domain/listing";
+import { coverPhoto, isUnavailable } from "@/features/listings/application/listing-format";
+import { HomeHeader } from "@/features/listings/presentation/HomeHeader";
 import { SearchBar } from "@/features/listings/presentation/SearchBar";
 import { StickyDiscoverHeader } from "@/features/listings/presentation/StickyDiscoverHeader";
-import { FoyerCard, ListingCardCompact, ListingCardLarge } from "@/features/listings/presentation/ListingCards";
+import { DiscoverChips } from "@/features/listings/presentation/DiscoverChips";
+import { ListingCompactCard } from "@/features/listings/presentation/ListingCards";
+import { SavedHomesLink } from "@/features/listings/presentation/SavedHomesLink";
+import { FavoriteToast } from "@/features/listings/presentation/FavoriteToast";
 
-const LIFESTYLES = [
-  { label: "Calme pour étudier", image: "/images/listings/calme.jpg", href: "/search?comfort=furnished" },
-  { label: "Proche du transport", image: "/images/listings/transport.jpg", href: "/search?near=1" },
-  { label: "Vie en résidence", image: "/images/listings/residence.jpg", href: "/search?comfort=residence" },
+// "À chacun son chez-soi": one tile per kind of home present in the catalogue.
+const CATEGORIES: { type: ListingType; label: string }[] = [
+  { type: "private_room", label: "Un espace à soi" },
+  { type: "s0", label: "Vivre en studio" },
+  { type: "private_foyer", label: "La vie en foyer" },
+  { type: "s1", label: "Un S+1 rien qu’à vous" },
 ];
 
-const QUICK_FILTERS = [
-  { label: "À moins de 15 min", href: "/search?near=1", tone: "teal" },
-  { label: "Disponible maintenant", href: "/search?now=1", tone: "sand" },
-  { label: "Studio", href: "/search?type=s0", tone: "light" },
-];
-
-// "Voir tout" link for the built-in highlights; items added in the backoffice have none.
+// "Voir tout" of the highlights managed in the back-office ("Mise en avant sur l'accueil").
 const SEE_ALL: Record<string, string> = {
   near_campus: "/search?near=1",
   september: "/search?month=8",
   foyer: "/search?type=private_foyer",
 };
 
-function HighlightSection({ section, universityName }: { section: HomeSection; universityName: string }) {
-  const titleId = `highlight-${section.code}-title`;
-  const seeAll = SEE_ALL[section.code];
-  // The campus section stays visible (with an empty state); the others only when they have listings.
-  if (section.code !== "near_campus" && section.listings.length === 0) return null;
+const DISCOVER_COUNT = 4;
 
+function SectionHead({ id, title, seeAll, seeAllLabel }: { id: string; title: string; seeAll?: string; seeAllLabel: string }) {
   return (
-    <section className="home-section" aria-labelledby={titleId}>
-      <div className={`section-heading ${section.code === "near_campus" ? "large" : ""}`}>
-        <h2 id={titleId}>{section.name}</h2>
-        {seeAll && <Link href={seeAll}>Voir tout</Link>}
-      </div>
-      {section.code === "near_campus" ? (
-        section.listings[0]
-          ? <ListingCardLarge listing={section.listings[0]} />
-          : <p className="empty-state">Aucun logement publié autour de {universityName} pour le moment.</p>
-      ) : section.code === "foyer" ? (
-        section.listings.map((listing) => <FoyerCard key={listing.id} listing={listing} />)
-      ) : (
-        <div className="carousel">
-          {section.listings.map((listing) => <ListingCardCompact key={listing.id} listing={listing} />)}
-        </div>
-      )}
-    </section>
+    <div className="dc-section-head">
+      <h2 id={id}>{title}</h2>
+      {seeAll && <Link href={seeAll} className="dc-text-action">{seeAllLabel}<ChevronRight className="dc-flip" size={14} aria-hidden="true" /></Link>}
+    </div>
+  );
+}
+
+function Rail({ listings }: { listings: Listing[] }) {
+  return (
+    <div className="dc-rail">
+      {listings.map((listing) => <ListingCompactCard key={listing.id} listing={listing} />)}
+    </div>
   );
 }
 
 export default async function HomePage() {
-  const university = await getSelectedUniversityFromCookie();
+  const [t, university, chosen] = await Promise.all([getT(), getSelectedUniversityFromCookie(), hasChosenUniversity()]);
   const home = await getHomeListings(university.id);
-  // "Selon ton style de vie" sits after the first two highlight sections.
-  const before = home.sections.slice(0, 2);
-  const after = home.sections.slice(2);
+
+  // Available homes first; the backoffice order is kept otherwise.
+  const listings = [...home.listings].sort((a, b) => Number(isUnavailable(a)) - Number(isUnavailable(b)));
+  const zones = [...new Set(listings.map((listing) => listing.neighborhood).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const discover = listings.slice(0, DISCOVER_COUNT);
+  const more = listings.slice(DISCOVER_COUNT);
+  const categories = CATEGORIES
+    .map((category) => ({ ...category, listing: listings.find((listing) => listing.type === category.type && coverPhoto(listing)) }))
+    .filter((category): category is typeof category & { listing: Listing } => Boolean(category.listing))
+    .slice(0, 2);
+  const highlights = home.sections.filter((section: HomeSection) => section.listings.length > 0);
 
   return (
     <AppShell>
-      <main className="home-screen">
-        <StickyDiscoverHeader sentinelId="home-search-sentinel" />
-        <HomeGreeting universityName={university.shortName} />
+      <main className="dc-home">
+        <StickyDiscoverHeader sentinelId="dc-home-search-sentinel" />
+        <HomeHeader universityName={chosen ? university.name : null} zones={zones} />
 
-        <section className="home-hero" aria-labelledby="home-hero-title">
-          <div className="home-hero-photo">
-            <span className="badge-dark">{home.total} logements vérifiés</span>
-            <h1 id="home-hero-title">Ton prochain chapitre, près de {university.shortName}.</h1>
+        <section className="dc-hero" aria-labelledby="dc-hero-title">
+          <span className="dc-hero-photo" aria-hidden="true" />
+          <div className="dc-hero-copy">
+            <span className="dc-hero-kicker">{t("Votre nouveau chapitre")}</span>
+            <h1 id="dc-hero-title">{t("Un chez-vous.")}<br />{t("Une nouvelle vie.")}</h1>
           </div>
-          <SearchBar />
-          <span id="home-search-sentinel" aria-hidden="true" />
         </section>
+        <SearchBar className="dc-search dc-search-hero" />
+        <span id="dc-home-search-sentinel" aria-hidden="true" />
+        <DiscoverChips />
 
-        <nav className="quick-filters" aria-label="Filtres rapides">
-          {QUICK_FILTERS.map((filter) => (
-            <Link key={filter.label} href={filter.href} className={`chip chip-${filter.tone}`}>{filter.label}</Link>
-          ))}
-        </nav>
+        {listings.length === 0 ? (
+          <section className="dc-empty" aria-labelledby="dc-empty-title">
+            <span className="dc-empty-art" aria-hidden="true" />
+            <h2 id="dc-empty-title">{t("Aucun logement correspondant")}</h2>
+            <p>{t("Aucun logement n’est encore publié autour de {universite}. Choisissez une autre université ou revenez bientôt.", { universite: university.shortName })}</p>
+            <Link href="/onboarding/university" className="dc-action">{t("Choisir mon université")}<ArrowRight className="dc-flip" size={17} aria-hidden="true" /></Link>
+          </section>
+        ) : (
+          <>
+            <section className="dc-section" aria-labelledby="dc-discover-title">
+              <SectionHead id="dc-discover-title" title={t("À découvrir")} seeAll="/search" seeAllLabel={t("Voir tout")} />
+              <Rail listings={discover} />
+            </section>
 
-        {before.map((section) => <HighlightSection key={section.code} section={section} universityName={university.shortName} />)}
+            {categories.length > 0 && (
+              <section className="dc-section" aria-labelledby="dc-categories-title">
+                <SectionHead id="dc-categories-title" title={t("À chacun son chez-soi")} seeAllLabel="" />
+                <div className="dc-collection">
+                  {categories.map(({ type, label, listing }) => {
+                    const photo = coverPhoto(listing)!;
+                    return (
+                      <Link key={type} href={`/search?type=${type}`} className="dc-editorial">
+                        <span className="dc-editorial-photo" aria-hidden="true" style={{ backgroundImage: `url('${photo.url}')`, backgroundPosition: photo.position }} />
+                        <strong>{t(label)}</strong>
+                        <small>{t("Découvrir")} ›</small>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
-        <section className="home-section" aria-labelledby="lifestyle-title">
-          <div className="section-heading">
-            <h2 id="lifestyle-title">Selon ton style de vie</h2>
-          </div>
-          <div className="lifestyle-grid">
-            {LIFESTYLES.map((item) => (
-              <Link key={item.label} href={item.href} className="lifestyle-tile" style={{ backgroundImage: `url('${item.image}')` }}>
-                <span>{item.label}</span>
-              </Link>
+            {highlights.map((section) => (
+              <section key={section.code} className="dc-section" aria-labelledby={`dc-highlight-${section.code}`}>
+                <SectionHead id={`dc-highlight-${section.code}`} title={t(section.name)} seeAll={SEE_ALL[section.code]} seeAllLabel={t("Voir tout")} />
+                <Rail listings={section.listings} />
+              </section>
             ))}
-          </div>
-        </section>
 
-        {after.map((section) => <HighlightSection key={section.code} section={section} universityName={university.shortName} />)}
+            {more.length > 0 && (
+              <section className="dc-section" aria-labelledby="dc-more-title">
+                <SectionHead id="dc-more-title" title={t("Encore à explorer")} seeAllLabel="" />
+                <Rail listings={more} />
+              </section>
+            )}
+          </>
+        )}
+
+        <SavedHomesLink />
       </main>
+      <FavoriteToast />
       <BottomNav />
     </AppShell>
   );

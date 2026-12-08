@@ -2,33 +2,23 @@
 
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import { useT } from "@/shared/i18n/client";
 import type { HoldState } from "./useHold";
 
 // Loading / signed-out / not found / error screens shared by the option pages.
 export function HoldStatusGate({ state, onRetry }: { state: Exclude<HoldState, { status: "ready" }>; onRetry: () => void }) {
+  const t = useT();
   if (state.status === "loading") {
-    return <p className="housing-loading"><Loader2 className="spin-icon" size={20} aria-hidden="true" />Chargement de ton option…</p>;
+    return <p className="housing-loading"><Loader2 className="spin-icon" size={20} aria-hidden="true" />{t("Chargement de votre option…")}</p>;
   }
-  if (state.status === "anonymous") {
-    return (
-      <div className="empty-state">
-        <p>Connecte-toi pour retrouver ton option.</p>
-        <Link href="/auth" className="secondary-button">Se connecter</Link>
-      </div>
-    );
-  }
-  if (state.status === "missing") {
-    return (
-      <div className="empty-state">
-        <p>Cette option est introuvable.</p>
-        <Link href="/mon-logement" className="secondary-button">Ouvrir Mon logement</Link>
-      </div>
-    );
-  }
+  const [text, action] = state.status === "anonymous"
+    ? ["Connectez-vous pour retrouver votre option.", <Link key="a" href="/auth" className="hz-action">{t("Se connecter")}</Link>]
+    : state.status === "missing"
+      ? ["Cette option est introuvable.", <Link key="m" href="/mon-logement/options" className="hz-action">{t("Mes options")}</Link>]
+      : ["Impossible de charger votre option pour le moment.", <button key="r" type="button" className="hz-action" onClick={onRetry}>{t("Réessayer")}</button>];
   return (
-    <div className="empty-state">
-      <p>Impossible de charger ton option pour le moment.</p>
-      <button type="button" className="secondary-button" onClick={onRetry}>Réessayer</button>
+    <div className="hz-body">
+      <section className="hz-empty"><p>{t(text as string)}</p>{action}</section>
     </div>
   );
 }

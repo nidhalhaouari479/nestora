@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/shared/presentation/components/AppShell";
+import { getT } from "@/shared/i18n/server";
 import { BookingSent } from "@/features/holds/presentation/BookingSent";
 
-export const metadata: Metadata = { title: "Instant Booking envoyé · Nestora" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: `${t("Instant Booking envoyé")} · AlmaDwell` };
+}
 
-// P23 — status right after the Instant Booking.
+// Status right after the Instant Booking.
 export default async function BookingSentPage({ params }: PageProps<"/options/[id]/envoye">) {
   const { id } = await params;
   return (
     <AppShell>
-      <main className="booking-screen">
+      <main className="hz-screen hz-plain">
         <BookingSent id={id} />
       </main>
     </AppShell>

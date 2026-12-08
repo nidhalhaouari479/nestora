@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { BottomNav } from "@/shared/presentation/components/BottomNav";
+import { getT } from "@/shared/i18n/server";
 import { ProfileView } from "@/features/profile/presentation/ProfileView";
 
-export const metadata: Metadata = { title: "Profil" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Profil") };
+}
 
-// P54 — account, activity (free visits, options, visits) and settings.
-export default function ProfilPage() {
+// P54 — Profil V4: identity card, verification, active rental files, account menus.
+export default function Page() {
   return (
     <AppShell>
-      <main className="mh-screen">
-        <h1 className="mh-page-title">Profil</h1>
+      <main className="profile-screen">
         <ProfileView />
       </main>
       <BottomNav />

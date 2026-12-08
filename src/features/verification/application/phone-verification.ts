@@ -23,7 +23,7 @@ function wait(ms: number) {
 }
 
 export async function sendPhoneCode(phone: string): Promise<{ sentAt: number }> {
-  if (!phone) throw new Error("Ajoute d’abord ton numéro de téléphone dans les paramètres du compte.");
+  if (!phone) throw new Error("Ajoutez d’abord votre numéro de téléphone dans Sécurité du compte.");
   await wait(600);
   return { sentAt: Date.now() };
 }

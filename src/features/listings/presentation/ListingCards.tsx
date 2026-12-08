@@ -1,90 +1,196 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, MapPin } from "lucide-react";
+import { Calendar, Check, GraduationCap, House, Info, Layers, Map as MapIcon, MapPin, Trash2, User } from "lucide-react";
+import { useIntlLocale, useT } from "@/shared/i18n/client";
+import type { TFunction } from "@/shared/i18n/translate";
 import type { Listing } from "../domain/listing";
-import { GENDER_LABELS, availabilityLabel, mapsUrl, occupancyLabel } from "../application/listing-format";
+import {
+  availableMonthIndex, coverPhoto, currentPrice, featuresOf, formatAmount, isAvailableNow, isUnavailable, mapsUrl, monthName, typeLabel,
+} from "../application/listing-format";
+import { setFavorite } from "../application/favorites";
 import { FavoriteButton } from "./FavoriteButton";
-import { Price } from "./Price";
+import { FeatureIcon } from "./FeatureIcon";
 
-function cover(listing: Listing) {
-  return listing.photos[0] ?? { url: "/images/listings/studio-el-manar.jpg", alt: listing.title, position: "center" };
+// Availability badge of the AlmaDwell cards: "Disponible", "En septembre" or "Indisponible".
+export function useAvailability(listing: Listing) {
+  const t = useT();
+  const intl = useIntlLocale();
+  const unavailable = isUnavailable(listing);
+  const label = unavailable
+    ? t("Indisponible")
+    : isAvailableNow(listing) ? t("Disponible") : t("En {mois}", { mois: monthName(availableMonthIndex(listing), intl) });
+  return { unavailable, label };
 }
 
-function Photo({ listing, className }: { listing: Listing; className: string }) {
-  const photo = cover(listing);
-  return <div className={className} role="img" aria-label={photo.alt || listing.title}
-    style={{ backgroundImage: `url('${photo.url}')`, backgroundPosition: photo.position }} />;
+export function capacityLabel(listing: Listing, t: TFunction) {
+  return listing.capacity > 1 ? t("{n} étudiants", { n: listing.capacity }) : t("1 étudiant");
 }
 
-// P05A "À deux pas du campus" and P08 results.
-export function ListingCardLarge({ listing, showDetails = true }: { listing: Listing; showDetails?: boolean }) {
+function CardPhoto({ listing, className }: { listing: Listing; className: string }) {
+  const t = useT();
+  const photo = coverPhoto(listing);
   return (
-    <article className="listing-card">
-      <div className="listing-card-media">
-        <Photo listing={listing} className="listing-card-photo" />
-        {listing.verifiedOnsite && <span className="badge-verified"><Check size={14} strokeWidth={3} aria-hidden="true" />Vérifié sur place</span>}
-        <FavoriteButton listingId={listing.id} />
-        <span className="badge-dark listing-card-availability">{availabilityLabel(listing)}</span>
+    <Link href={`/logements/${listing.slug}`} className={className} tabIndex={-1} aria-hidden="true">
+      {photo
+        ? <span className="dc-photo-img" style={{ backgroundImage: `url('${photo.url}')`, backgroundPosition: photo.position }} />
+        : <span className="dc-photo-fallback"><House size={30} strokeWidth={1.6} aria-hidden="true" />{t("Photo non disponible")}</span>}
+    </Link>
+  );
+}
+
+function PricePill({ listing, className }: { listing: Listing; className: string }) {
+  const t = useT();
+  const intl = useIntlLocale();
+  return (
+    <span className={className} dir="ltr">
+      <span className="dc-price-main">{formatAmount(currentPrice(listing), intl)} <span className="dc-currency">TND</span></span>
+      <small>
+        {listing.salePriceTnd !== null && (
+          <s aria-label={t("Au lieu de {prix}", { prix: `${formatAmount(listing.priceTnd, intl)} TND` })}>{formatAmount(listing.priceTnd, intl)}</s>
+        )}
+        / {t("mois")}
+      </small>
+    </span>
+  );
+}
+
+// Accueil rails ("À découvrir", "Encore à explorer"): compact card with the price pill.
+export function ListingCompactCard({ listing }: { listing: Listing }) {
+  const t = useT();
+  const availability = useAvailability(listing);
+  return (
+    <article className="dc-card dc-compact">
+      <div className="dc-photo">
+        <CardPhoto listing={listing} className="dc-photo-open" />
+        {listing.verifiedOnsite && (
+          <span className="dc-trust"><span className="dc-check"><Check size={10} strokeWidth={3} aria-hidden="true" /></span>{t("Vérifié")}</span>
+        )}
+        <FavoriteButton listingId={listing.id} className="dc-heart on-photo" size={19} />
+        <span className={`dc-availability${availability.unavailable ? " unavailable" : ""}`}>{availability.label}</span>
       </div>
-      <div className="listing-card-body">
-        <p className="listing-card-tagline">{listing.tagline}</p>
-        <h3><Link href={`/logements/${listing.slug}`} className="stretched-link">{listing.title}</Link></h3>
-        {showDetails && (
-          <>
-            <div className="listing-card-location">
-              <span><MapPin size={15} aria-hidden="true" />{listing.neighborhood}, {listing.city}</span>
-              <a href={mapsUrl(listing)} target="_blank" rel="noreferrer" className="maps-link">Google Maps <ArrowUpRight size={12} aria-hidden="true" /></a>
+      <div className="dc-compact-body">
+        <h3><Link href={`/logements/${listing.slug}`} className="dc-title-link">{listing.title}</Link></h3>
+        <p className="dc-loc"><MapPin size={13} aria-hidden="true" />{listing.neighborhood}, {listing.city}</p>
+        <PricePill listing={listing} className="dc-price-pill" />
+      </div>
+    </article>
+  );
+}
+
+// Signature card (search results, favorites): photo, badges, price, campus, horizontal amenity rail.
+export function ListingSignatureCard({ listing, campusName, headingLevel = 2 }: { listing: Listing; campusName?: string | null; headingLevel?: 2 | 3 }) {
+  const t = useT();
+  const availability = useAvailability(listing);
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const equipment = featuresOf(listing, "equipment");
+  const amenities = equipment.length
+    ? equipment.map((feature) => ({ key: feature.code, icon: <FeatureIcon name={feature.icon} size={15} />, label: t(feature.name), accent: feature.code === "wifi" }))
+    : [
+      { key: "type", icon: <Layers size={15} strokeWidth={1.7} aria-hidden="true" />, label: t(typeLabel(listing)), accent: false },
+      { key: "capacity", icon: <User size={15} strokeWidth={1.7} aria-hidden="true" />, label: capacityLabel(listing, t), accent: false },
+    ];
+
+  return (
+    <article className="dc-card dc-signature">
+      <div className="dc-photo">
+        <CardPhoto listing={listing} className="dc-photo-open" />
+        <div className="dc-sig-badges">
+          {listing.verifiedOnsite && (
+            <span className="dc-trust"><span className="dc-check"><Check size={10} strokeWidth={3} aria-hidden="true" /></span>{t("Logement vérifié")}</span>
+          )}
+          <span className={`dc-availability${availability.unavailable ? " unavailable" : ""}`}>
+            <Calendar size={12} aria-hidden="true" />{availability.label}
+          </span>
+        </div>
+        <FavoriteButton listingId={listing.id} className="dc-heart on-photo" size={19} />
+      </div>
+      <div className="dc-sig-body">
+        <div className="dc-sig-info">
+          <div className="dc-sig-identity">
+            <Heading className="dc-sig-title"><Link href={`/logements/${listing.slug}`} className="dc-title-link">{listing.title}</Link></Heading>
+            <div className="dc-sig-location">
+              <span><MapPin size={12} aria-hidden="true" />{listing.neighborhood}, {listing.city}</span>
+              <a href={mapsUrl(listing)} target="_blank" rel="noreferrer" className="dc-sig-map">
+                <MapIcon size={13} aria-hidden="true" />{t("Voir sur la carte")}
+              </a>
             </div>
-            <div className="listing-card-price">
-              <p><Price listing={listing} /></p>
-              {listing.confidenceScore !== null && <span className="score-pill">{listing.confidenceScore} / 100</span>}
-            </div>
-            {listing.serviceIncluded && <p className="listing-card-service">Service Nestora inclus</p>}
-            <ul className="dot-list">
-              <li>{listing.walkMinutes} min à pied</li>
-              <li>{occupancyLabel(listing)}</li>
-              {listing.gender !== "all" && <li>{GENDER_LABELS[listing.gender]}</li>}
-            </ul>
-            <span className="hold-pill">{listing.holdSlotsAvailable} options sur {listing.holdSlotsTotal} disponibles</span>
-            <span className="primary-button listing-card-cta card-cta" aria-hidden="true">Explorer ce logement <ArrowRight size={16} /></span>
-          </>
+          </div>
+          <PricePill listing={listing} className="dc-sig-price" />
+        </div>
+        {listing.walkMinutes > 0 && (
+          <p className="dc-sig-campus">
+            <GraduationCap size={15} aria-hidden="true" />
+            <strong>{t("{min} min à pied du campus", { min: listing.walkMinutes })}{campusName ? ` · ${campusName}` : ""}</strong>
+          </p>
+        )}
+        <AmenityRail items={amenities} />
+        {availability.unavailable && (
+          <p className="dc-warning"><Info size={17} aria-hidden="true" />{t("Ce logement n’est plus disponible actuellement.")}</p>
         )}
       </div>
     </article>
   );
 }
 
-// P05B "Disponibles en septembre" carousel.
-export function ListingCardCompact({ listing }: { listing: Listing }) {
+type Amenity = { key: string; icon: ReactNode; label: string; accent: boolean };
+
+function AmenityRail({ items }: { items: Amenity[] }) {
+  const t = useT();
+  const railRef = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<{ overflow: boolean; page: number }>({ overflow: false, page: 0 });
+
+  function update() {
+    const rail = railRef.current;
+    if (!rail) return;
+    const max = rail.scrollWidth - rail.clientWidth;
+    const page = max > 0 ? Math.min(2, Math.max(0, Math.round((2 * Math.abs(rail.scrollLeft)) / max))) : 0;
+    setState((current) => (current.overflow === max > 2 && current.page === page ? current : { overflow: max > 2, page }));
+  }
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const observer = new ResizeObserver(() => update());
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, []);
+
+  if (!items.length) return null;
   return (
-    <article className="compact-card">
-      <div className="compact-card-media">
-        <Photo listing={listing} className="compact-card-photo" />
-        {listing.verifiedOnsite && <span className="badge-verified small"><Check size={11} strokeWidth={3} aria-hidden="true" />Vérifié</span>}
-        <FavoriteButton listingId={listing.id} className="favorite-button small" size={15} />
+    <div className="dc-sig-rail-wrap">
+      <div ref={railRef} className="dc-sig-amenities" tabIndex={0} role="region" aria-label={t("Équipements · défilement horizontal")} onScroll={update}>
+        {items.map((item) => (
+          <span key={item.key} className={`dc-sig-amenity${item.accent ? " accent" : ""}`}>{item.icon}<span>{item.label}</span></span>
+        ))}
       </div>
-      <div className="compact-card-body">
-        <h3><Link href={`/logements/${listing.slug}`} className="stretched-link">{listing.shortTitle}</Link></h3>
-        <p>{listing.walkMinutes} min du campus</p>
-        <p className="compact-card-price"><Price listing={listing} /></p>
-        <span className="pill-button card-cta" aria-hidden="true">Explorer ce logement</span>
-      </div>
-    </article>
+      {state.overflow && (
+        <div className="dc-sig-pagination" aria-hidden="true">
+          {[0, 1, 2].map((dot) => <i key={dot} className={dot === state.page ? "on" : undefined} />)}
+        </div>
+      )}
+    </div>
   );
 }
 
-// P05B "Foyers privés vérifiés".
-export function FoyerCard({ listing }: { listing: Listing }) {
+// A saved listing that is no longer published (rented, withdrawn): it can only be removed.
+export function RemovedFavoriteCard({ listingId }: { listingId: string }) {
+  const t = useT();
   return (
-    <article className="foyer-card">
-      <div className="foyer-card-media">
-        <Photo listing={listing} className="foyer-card-photo" />
-        {listing.verifiedOnsite && <span className="badge-verified small"><Check size={11} strokeWidth={3} aria-hidden="true" />Vérifié</span>}
+    <article className="dc-card dc-signature dc-removed">
+      <div className="dc-photo">
+        <span className="dc-photo-fallback"><House size={30} strokeWidth={1.6} aria-hidden="true" />{t("Photo non disponible")}</span>
+        <div className="dc-sig-badges">
+          <span className="dc-availability unavailable"><Calendar size={12} aria-hidden="true" />{t("Indisponible")}</span>
+        </div>
       </div>
-      <div className="foyer-card-body">
-        <h3><Link href={`/logements/${listing.slug}`} className="stretched-link">{listing.shortTitle}</Link></h3>
-        <p>{listing.description}</p>
-        <p className="foyer-card-price"><Price listing={listing} suffix={false} /></p>
-        <span className="pill-button large card-cta" aria-hidden="true">Explorer ce logement <ArrowRight size={14} /></span>
+      <div className="dc-sig-body">
+        <h2 className="dc-sig-title">{t("Logement indisponible")}</h2>
+        <p className="dc-warning"><Info size={17} aria-hidden="true" />{t("Ce logement n’est plus disponible actuellement.")}</p>
+        <button type="button" className="dc-outline-button" onClick={() => void setFavorite(listingId, false)}>
+          <Trash2 size={16} aria-hidden="true" />{t("Retirer des favoris")}
+        </button>
       </div>
     </article>
   );

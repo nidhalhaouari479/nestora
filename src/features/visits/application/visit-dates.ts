@@ -7,7 +7,7 @@ export const VISIT_SLOTS = Array.from({ length: 11 }, (_, index) => {
 
 export type VisitSlotId = string;
 
-// ISO date → slot ids still free in the Nestora calendar AND the client's calendar.
+// ISO date → slot ids still free in the AlmaDwell calendar AND the client's calendar.
 export type AvailableSlots = Record<string, VisitSlotId[]>;
 
 const DAY_SHORT = ["DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"];

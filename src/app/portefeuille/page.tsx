@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { BottomNav } from "@/shared/presentation/components/BottomNav";
+import { getT } from "@/shared/i18n/server";
 import { WalletView } from "@/features/wallet/presentation/WalletView";
 
-export const metadata: Metadata = { title: "Mon portefeuille" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Wallet") };
+}
 
-// Bottom-bar tab: balance, referral code (fixed, shared with friends) and history of credits.
-export default function WalletPage() {
+// Bottom-bar tab: balance, referral code and latest activity.
+export default function Page() {
   return (
     <AppShell>
-      <main className="mh-screen">
-        <h1 className="mh-page-title">Wallet</h1>
+      <main className="profile-screen">
         <WalletView />
       </main>
       <BottomNav />

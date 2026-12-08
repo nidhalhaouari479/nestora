@@ -1,86 +1,133 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Clock3, XCircle } from "lucide-react";
-import { formatVisitDate } from "@/features/visits/application/visit-dates";
-import { VISIT_LABELS, isActiveVisit, type MyVisit } from "../application/my-housing";
-import { MAX_ACTIVE_VISITS, isPendingVisit, listDays, shortDate, useMyHousing } from "../application/use-my-housing";
-import { HousingGate, Notice, Pill, Thumb } from "./HousingParts";
+import { CalendarDays, ChevronRight, Clock3 } from "lucide-react";
+import { useIntlLocale, useT } from "@/shared/i18n/client";
 import { VisitQuotaNote } from "@/features/visits/presentation/VisitQuotaNote";
-import { VisitActions } from "./VisitActions";
+import { HISTORY_LABELS, isActiveVisit, slotTime, visitHistoryKind, visitTime, type MyVisit } from "../application/my-housing";
+import { daysUntil, longDay } from "../application/visit-format";
+import { useMyHousing } from "../application/use-my-housing";
+import { HousingGate, HzHeader, HzLocation, HzPhoto } from "./HousingParts";
 
-function VisitRow({ visit, onChanged }: { visit: MyVisit; onChanged: () => Promise<void> }) {
-  const status = VISIT_LABELS[visit.status];
-  const pending = isPendingVisit(visit);
-  const subtitle = pending
-    ? `Dates proposées : ${listDays(visit.proposed_slots.map((slot) => slot.date))}`
-    : visit.confirmed_date
-      ? `${shortDate(visit.confirmed_date)} · ${visit.slot_start}`
-      : "";
+const STATUS_LABELS: Record<MyVisit["status"], string> = {
+  requested: "En attente de confirmation",
+  slot_confirmation: "En attente de confirmation",
+  confirmed: "Visite confirmée",
+  completed: "Visite effectuée",
+  cancelled: "Visite annulée",
+};
+
+// Chip colour: green by default, amber while something is pending, red when cancelled, grey when the search goes on.
+export function visitChipTone(visit: MyVisit) {
+  if (visit.status === "requested" || visit.status === "slot_confirmation") return "pending";
+  if (visit.status === "confirmed") return "confirmed";
+  const kind = visitHistoryKind(visit);
+  return kind === "cancelled" ? "cancelled" : kind === "interested" || kind === "verifying" ? "warning" : kind === "search" ? "muted" : "completed";
+}
+
+export function VisitChip({ visit }: { visit: MyVisit }) {
+  const t = useT();
+  return <span className={`hz-chip ${visitChipTone(visit)}`}>{t(STATUS_LABELS[visit.status])}</span>;
+}
+
+// Date shown for a past visit: the appointment, else the first proposed day.
+export function visitDisplayTime(visit: MyVisit) {
+  return visitTime(visit) ?? (visit.proposed_slots[0] ? slotTime(visit.proposed_slots[0]) : Date.parse(visit.created_at));
+}
+
+function VisitCard({ visit }: { visit: MyVisit }) {
+  const t = useT();
+  const locale = useIntlLocale();
+  const pending = visit.status === "requested" || visit.status === "slot_confirmation";
+  const alternatives = visit.status === "slot_confirmation" && (visit.alternative_slots?.length ?? 0) > 0;
+  const when = visitDisplayTime(visit);
+  const kind = visitHistoryKind(visit);
+  const historyTone = kind === "cancelled" ? "cancelled" : kind === "interested" || kind === "verifying" ? "pending" : "";
 
   return (
-    <li className="mh-card">
-      <div className="mh-card-top">
-        <Pill label={status.label} tone={pending ? "blue" : status.tone} />
-        <small>{visit.reference}</small>
-      </div>
-      <Link href={`/mon-logement/visites/${visit.id}`} className="mh-card-head mh-card-link">
-        <Thumb photo={visit.listing.photo} title={visit.listing.title} size="lg" />
-        <div>
-          <strong>{visit.listing.title}</strong>
-          {subtitle && <span>{subtitle}</span>}
-        </div>
-        <ChevronRight size={20} aria-hidden="true" />
-      </Link>
-      {pending && <p className="mh-strip tone-blue"><Clock3 size={16} aria-hidden="true" />Nous vérifions la disponibilité du propriétaire.</p>}
-      {visit.status === "confirmed" && <p className="mh-strip tone-teal"><CalendarDays size={16} aria-hidden="true" />Adresse et accès Google Maps disponibles.</p>}
-      {visit.status === "completed" && visit.confirmed_date && <p className="mh-strip tone-muted"><CalendarDays size={16} aria-hidden="true" />Visite effectuée le {formatVisitDate(visit.confirmed_date)}.</p>}
-      {visit.status === "cancelled" && <p className="mh-strip tone-muted"><XCircle size={16} aria-hidden="true" />Demande annulée.</p>}
-      <VisitActions visit={visit} onChanged={onChanged} compact />
-    </li>
+    <Link href={`/mon-logement/visites/${visit.id}`} className="hz-visit" aria-label={`${visit.listing.title} · ${t(STATUS_LABELS[visit.status])}`}>
+      <span className="hz-visit-main">
+        <HzPhoto photo={visit.listing.photo} className="hz-visit-photo" />
+        <span className="hz-visit-copy">
+          <strong className="hz-visit-title">{visit.listing.title}</strong>
+          <HzLocation neighborhood={visit.listing.neighborhood} city={visit.listing.city} />
+          <VisitChip visit={visit} />
+        </span>
+        <ChevronRight className="hz-chev" size={18} aria-hidden="true" />
+      </span>
+      {visit.status === "confirmed" ? (
+        <span className="hz-appointment">
+          <span className="hz-dateicon" aria-hidden="true"><CalendarDays size={18} /></span>
+          <span><strong>{longDay(when, locale)}</strong><small>{visit.slot_start} – {visit.slot_end} · {t("Rendez-vous confirmé")}</small></span>
+          <span className="hz-side">{t("J−{n}", { n: daysUntil(when) })}</span>
+        </span>
+      ) : pending ? (
+        <span className="hz-appointment pending">
+          <span className="hz-dateicon" aria-hidden="true"><Clock3 size={18} /></span>
+          <span>
+            <strong>{alternatives ? t("2 créneaux proposés") : t(visit.proposed_slots.length === 1 ? "{n} créneau transmis" : "{n} créneaux transmis", { n: visit.proposed_slots.length })}</strong>
+            <small>{t(alternatives ? "Choisissez un créneau proposé" : "En attente du retour du propriétaire")}</small>
+          </span>
+        </span>
+      ) : (
+        <span className={`hz-appointment ${historyTone}`}>
+          <span className="hz-dateicon" aria-hidden="true"><CalendarDays size={18} /></span>
+          <span><strong>{longDay(when, locale)}</strong><small className={`hz-history-outcome ${kind}`}>{t(HISTORY_LABELS[kind])}</small></span>
+        </span>
+      )}
+    </Link>
   );
 }
 
-export function MyVisits() {
-  const { state, retry, refresh } = useMyHousing();
+function Empty({ title, text }: { title: string; text: string }) {
+  const t = useT();
   return (
-    <HousingGate state={state} retry={retry}>
-      {({ visits }) => {
-        const active = visits.filter((visit) => isActiveVisit(visit.status));
-        const past = visits.filter((visit) => !isActiveVisit(visit.status));
-        const free = Math.max(MAX_ACTIVE_VISITS - active.length, 0);
-        return (
-          <>
-            <div className="mh-title-row">
-              <div>
-                <p className="eyebrow">{active.length} demande{active.length > 1 ? "s" : ""} active{active.length > 1 ? "s" : ""} sur {MAX_ACTIVE_VISITS}</p>
-                <h1>Chaque visite reste indépendante.</h1>
-              </div>
-              <span className="mh-badge tone-blue">{free} place{free > 1 ? "s" : ""} libre{free > 1 ? "s" : ""}</span>
-            </div>
+    <section className="hz-empty">
+      <span className="hz-emblem" aria-hidden="true"><CalendarDays size={26} /></span>
+      <h2>{t(title)}</h2>
+      <p>{t(text)}</p>
+    </section>
+  );
+}
 
-            <VisitQuotaNote />
+function VisitList({ visits, initialTab }: { visits: MyVisit[]; initialTab: "active" | "history" }) {
+  const t = useT();
+  const [tab, setTab] = useState(initialTab);
+  const active = visits.filter((visit) => isActiveVisit(visit.status));
+  const history = visits.filter((visit) => !isActiveVisit(visit.status));
+  const confirmed = active.filter((visit) => visit.status === "confirmed").length;
+  const pending = active.length - confirmed;
+  const shown = tab === "active" ? active : history;
 
-            {active.length === 0 ? (
-              <section className="mh-card mh-card-empty">
-                <p>Aucune demande de visite active. Choisis un logement et propose jusqu’à 3 jours.</p>
-                <Link href="/explore" className="secondary-button">Explorer les logements</Link>
-              </section>
-            ) : (
-              <ul className="mh-stack">{active.map((visit) => <VisitRow key={visit.id} visit={visit} onChanged={refresh} />)}</ul>
-            )}
+  return (
+    <>
+      <div className="hz-summary">
+        <div><CalendarDays size={17} aria-hidden="true" /><span>{t(confirmed === 1 ? "{n} visite confirmée" : "{n} visites confirmées", { n: confirmed })}</span></div>
+        <div><Clock3 size={17} aria-hidden="true" /><span>{t("{n} en attente", { n: pending })}</span></div>
+      </div>
+      <div className="hz-tabs" role="tablist" aria-label={t("Mes visites")}>
+        <button type="button" className="hz-tab" role="tab" id="hz-tab-active" aria-controls="hz-visits-panel" aria-selected={tab === "active"} onClick={() => setTab("active")}>{t("En cours ({n})", { n: active.length })}</button>
+        <button type="button" className="hz-tab" role="tab" id="hz-tab-history" aria-controls="hz-visits-panel" aria-selected={tab === "history"} onClick={() => setTab("history")}>{t("Historique ({n})", { n: history.length })}</button>
+      </div>
+      <div className="hz-content" role="tabpanel" id="hz-visits-panel" aria-labelledby={tab === "active" ? "hz-tab-active" : "hz-tab-history"}>
+        {shown.length > 0
+          ? shown.map((visit) => <VisitCard key={visit.id} visit={visit} />)
+          : tab === "active"
+            ? <Empty title="Aucune visite en cours" text="Vos demandes et rendez-vous apparaîtront ici." />
+            : <Empty title="Votre historique est vide" text="Vos visites passées seront disponibles ici." />}
+        {tab === "active" && <VisitQuotaNote />}
+      </div>
+    </>
+  );
+}
 
-            {past.length > 0 && (
-              <section aria-labelledby="mh-past-visits">
-                <h2 id="mh-past-visits" className="mh-section-title">Historique</h2>
-                <ul className="mh-stack">{past.map((visit) => <VisitRow key={visit.id} visit={visit} onChanged={refresh} />)}</ul>
-              </section>
-            )}
-
-            <Notice tone="sand">Tu peux continuer à explorer. Tes demandes restent accessibles ici.</Notice>
-          </>
-        );
-      }}
-    </HousingGate>
+export function MyVisits({ initialTab = "active" }: { initialTab?: "active" | "history" }) {
+  const { state, retry } = useMyHousing();
+  return (
+    <>
+      <HzHeader title="Mes visites" />
+      <HousingGate state={state} retry={retry}>{({ visits }) => <VisitList visits={visits} initialTab={initialTab} />}</HousingGate>
+    </>
   );
 }

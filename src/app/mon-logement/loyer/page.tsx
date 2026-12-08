@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { BottomNav } from "@/shared/presentation/components/BottomNav";
-import { SubHeader } from "@/features/housing/presentation/HousingParts";
-import { ReceiptText } from "lucide-react";
-import { LockedSection } from "@/features/housing/presentation/LockedSection";
+import { getT } from "@/shared/i18n/server";
+import { RentHomeView } from "@/features/rent/presentation/RentHomeView";
 
-export const metadata: Metadata = { title: "Suivi du loyer · Mon logement" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: `${t("Mon loyer")} · ${t("Mon logement")}` };
+}
 
-export default function RentPage() {
+// Mon loyer — current month, payment status, delay request, history and documents.
+// ?from=emmenagement: back link to the move-in screen; ?suivi=1: opens the month detail (after a submission).
+export default async function RentPage({ searchParams }: PageProps<"/mon-logement/loyer">) {
+  const query = await searchParams;
   return (
     <AppShell>
-      <main className="mh-screen">
-        <SubHeader title="Suivi du loyer" />
-        <LockedSection title="Disponible après ton emménagement" text="Une fois ton emménagement confirmé, tu pourras consulter ici ton échéancier, tes paiements, ton contrat et tes reçus." cardTitle="Suivi du loyer" cardText="Paiements · Contrat · Reçus" icon={<ReceiptText size={20} />} stats={["Prochain loyer", "Mois payés", "Documents"]} note="Le déverrouillage est automatique après validation du move-in par notre équipe." />
+      <main className="rent-screen">
+        <RentHomeView back={query.from === "emmenagement" ? "move" : "parent"} openDetail={query.suivi === "1"} />
       </main>
       <BottomNav />
     </AppShell>

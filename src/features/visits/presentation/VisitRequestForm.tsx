@@ -1,126 +1,73 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { useIntlLocale, useT } from "@/shared/i18n/client";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 import { IDENTITY_REQUIRED_MESSAGE, useIdentityReady } from "@/features/verification/application/verification";
 import { IdentityGate } from "@/features/verification/presentation/IdentityGate";
 import { useActiveVisit } from "../application/active-visit";
 import { SlotActivity } from "./SlotActivity";
 import { VisitQuotaNote } from "./VisitQuotaNote";
-import { VISIT_REQUIRED_DAYS, VISIT_SLOTS, formatVisitDate, upcomingVisitDays, type AvailableSlots, type VisitActivity, type VisitClock, type VisitSlotId } from "../application/visit-dates";
+import { VISIT_REQUIRED_DAYS, VISIT_SLOTS, upcomingVisitDays, type AvailableSlots, type VisitActivity, type VisitClock, type VisitSlotId } from "../application/visit-dates";
 
 // rescheduleId: the student changes the dates of this existing visit request instead of creating a new one.
 type Props = { listingId: string; slug: string; clock: VisitClock; available: AvailableSlots; activity: VisitActivity; rescheduleId?: string };
 
-// Selected day (ISO date) → chosen slot, or null while the student has not picked one yet.
-type Choices = Record<string, VisitSlotId | null>;
+// One ranked preference: a day and a one-hour slot (one preference per day, as the database requires).
+type Pick = { iso: string; slot: VisitSlotId } | null;
 
+const RANK_TITLES = ["{n}. Choisissez votre premier choix", "{n}. Choisissez votre deuxième choix", "{n}. Choisissez votre troisième choix"];
+
+// Day of a YYYY-MM-DD date, read at noon UTC so it never shifts.
+const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
+
+// Prototype « Demander une visite »: three ranked preferences, a 7-day strip, the free slots of the day,
+// and the activity around the chosen slot.
 export function VisitRequestForm({ listingId, slug, clock, available, activity, rescheduleId }: Props) {
+  const t = useT();
+  const locale = useIntlLocale();
   const router = useRouter();
   const days = useMemo(() => upcomingVisitDays(clock.today), [clock.today]);
   const activeVisit = useActiveVisit(listingId);
   const identity = useIdentityReady();
-  const [choices, setChoices] = useState<Choices>({});
-  const [page, setPage] = useState(0);
-  const pendingDayRef = useRef<string | null>(null);
-  const trackRef = useRef<HTMLOListElement>(null);
-  const daysRef = useRef<HTMLDivElement>(null);
-  const [daysEdge, setDaysEdge] = useState({ start: true, end: false });
+  // Fewer free days than required: the student proposes all of them.
+  const requiredDays = Math.min(VISIT_REQUIRED_DAYS, days.filter((day) => available[day.iso]?.length).length);
+  const [picks, setPicks] = useState<Pick[]>(() => Array.from({ length: requiredDays }, () => null));
+  const [rank, setRank] = useState(0);
+  const [dayIndex, setDayIndex] = useState(() => Math.max(0, days.findIndex((day) => available[day.iso]?.length)));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; needsAccount?: boolean; needsIdentity?: boolean } | null>(null);
 
-  // Fewer free days than required: the student proposes all of them.
-  const requiredDays = Math.min(VISIT_REQUIRED_DAYS, days.filter((day) => available[day.iso]?.length).length);
-  const selected = Object.keys(choices).sort();
-  const missingSlots = selected.filter((iso) => !choices[iso]).length;
-  const missingDays = requiredDays - selected.length;
+  const chosen = picks.filter((pick): pick is NonNullable<Pick> => Boolean(pick));
   const alreadyRequested = !rescheduleId && activeVisit === "requested";
-  const ready = !alreadyRequested && requiredDays > 0 && missingDays === 0 && missingSlots === 0;
+  const ready = !alreadyRequested && requiredDays > 0 && chosen.length === requiredDays;
+  const day = days[dayIndex];
+  const slots = VISIT_SLOTS.filter((item) => available[day?.iso]?.includes(item.id));
+  const usedBy = (iso: string) => picks.findIndex((pick, index) => index !== rank && pick?.iso === iso);
+  const format = (iso: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", ...options }).format(noon(iso));
+  const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
-  function toggleDay(iso: string) {
-    setFeedback(null);
-    if (!(iso in choices) && selected.length < requiredDays) pendingDayRef.current = iso;
-    setChoices((current) => {
-      const next = { ...current };
-      if (iso in next) delete next[iso];
-      else if (Object.keys(next).length < requiredDays) next[iso] = null;
-      return next;
-    });
-  }
-
-  function chooseSlot(iso: string, slot: VisitSlotId) {
-    setFeedback(null);
-    setChoices((current) => ({ ...current, [iso]: slot }));
-  }
-
-  // Carousel: one panel per selected day, navigated with the arrows or by swiping.
-  const lastPage = Math.max(selected.length - 1, 0);
-  const currentPage = Math.min(page, lastPage);
-
-  function goTo(index: number) {
-    const track = trackRef.current;
-    const target = Math.min(Math.max(index, 0), lastPage);
-    setPage(target);
-    track?.scrollTo({ left: target * track.clientWidth, behavior: "smooth" });
-  }
-
-  // The 7-day row scrolls sideways: arrows move it by about three days.
-  function scrollDays(direction: 1 | -1) {
-    const row = daysRef.current;
-    row?.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: "smooth" });
-  }
-
-  function onDaysScroll() {
-    const row = daysRef.current;
-    if (row) setDaysEdge({ start: row.scrollLeft <= 2, end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 2 });
-  }
-
-  // Desktop mouse wheel scrolls the day row horizontally.
-  useEffect(() => {
-    const row = daysRef.current;
-    if (!row) return;
-    onDaysScroll();
-    const onWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || row.scrollWidth <= row.clientWidth) return;
-      event.preventDefault();
-      row.scrollBy({ left: event.deltaY });
-    };
-    row.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("resize", onDaysScroll);
-    return () => {
-      row.removeEventListener("wheel", onWheel);
-      window.removeEventListener("resize", onDaysScroll);
-    };
-  }, []);
-
-  function onTrackScroll() {
-    const track = trackRef.current;
-    if (track && track.clientWidth) setPage(Math.round(track.scrollLeft / track.clientWidth));
-  }
-
-  // A newly added day opens its panel so the student can pick its slot right away.
-  const selectedKey = selected.join();
-  useEffect(() => {
-    const day = pendingDayRef.current;
+  function choose(slot: VisitSlotId) {
     if (!day) return;
-    pendingDayRef.current = null;
-    const index = selectedKey.split(",").indexOf(day);
-    const track = trackRef.current;
-    if (index >= 0 && track) track.scrollTo({ left: index * track.clientWidth, behavior: "smooth" });
-  }, [selectedKey]);
+    setFeedback(null);
+    const next = picks.map((pick, index) => (index === rank ? { iso: day.iso, slot } : pick));
+    setPicks(next);
+    const empty = next.findIndex((pick) => !pick);
+    if (empty >= 0) setRank(empty);
+  }
 
   async function submit() {
     if (!ready || isSubmitting) return;
     setIsSubmitting(true);
     setFeedback(null);
-    const proposals = selected.map((iso) => {
-      const slot = VISIT_SLOTS.find((item) => item.id === choices[iso])!;
-      return { date: iso, start: slot.start, end: slot.end };
+    const proposals = chosen.map((pick) => {
+      const slot = VISIT_SLOTS.find((item) => item.id === pick.slot)!;
+      return { date: pick.iso, start: slot.start, end: slot.end };
     });
-    const confirmation = `/logements/${slug}/visite/envoyee?date=${proposals[0].date}&slot=${choices[proposals[0].date]}&count=${proposals.length}`;
+    const confirmation = `/logements/${slug}/visite/envoyee?date=${proposals[0].date}&slot=${chosen[0].slot}&count=${proposals.length}`;
 
     // Demo listings (Supabase not configured) only preview the flow.
     if (listingId.startsWith("demo-")) {
@@ -132,7 +79,7 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
       const supabase = getSupabaseBrowserClient();
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        setFeedback({ message: "Crée ton compte pour envoyer ta demande de visite.", needsAccount: true });
+        setFeedback({ message: t("Créez votre compte pour envoyer votre demande de visite."), needsAccount: true });
         return;
       }
       if (rescheduleId) {
@@ -141,7 +88,7 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
         if (error) {
           const known = ["modifiée", "jours", "créneau", "Créneau", "disponible", "Choisis", "Un seul"].some((word) => error.message.includes(word));
           const missing = error.code === "PGRST202" || error.message.includes("student_reschedule_visit");
-          setFeedback({ message: missing ? "Le changement de date n’est pas encore disponible. Réessaie plus tard." : known ? error.message : "Impossible d’envoyer tes nouvelles dates. Réessaie dans un instant." });
+          setFeedback({ message: missing ? t("Le changement de date n’est pas encore disponible. Réessayez plus tard.") : known ? t(error.message) : t("Impossible d’envoyer vos nouvelles dates. Réessayez dans un instant.") });
           return;
         }
         router.push(`/mon-logement/visites/${rescheduleId}`);
@@ -158,17 +105,17 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
         slot_end: proposals[0].end,
       } as never);
       if (error?.message === "identity_required") {
-        setFeedback({ message: IDENTITY_REQUIRED_MESSAGE, needsIdentity: true });
+        setFeedback({ message: t(IDENTITY_REQUIRED_MESSAGE), needsIdentity: true });
         return;
       }
       if (error) {
         const known = ["visites actives", "demande de visite en cours", "jours", "créneau", "Créneau", "dates", "disponible", "Choisis"].some((word) => error.message.includes(word));
-        setFeedback({ message: known ? error.message : "Impossible d’envoyer ta demande. Réessaie dans un instant." });
+        setFeedback({ message: known ? t(error.message) : t("Impossible d’envoyer votre demande. Réessayez dans un instant.") });
         return;
       }
       router.push(confirmation);
     } catch {
-      setFeedback({ message: "Impossible de joindre le service. Vérifie ta connexion." });
+      setFeedback({ message: t("Impossible de joindre le service. Vérifiez votre connexion.") });
     } finally {
       setIsSubmitting(false);
     }
@@ -177,113 +124,94 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
   // Identity document required before any visit request (checked again by the database).
   if (identity === "missing" && !listingId.startsWith("demo-")) return <IdentityGate action="visit" />;
 
+  if (requiredDays === 0) {
+    return <section className="hz-empty"><p>{t("Aucun créneau libre pour ce logement dans les 7 prochains jours. Revenez bientôt : de nouveaux créneaux s’ouvrent chaque jour.")}</p></section>;
+  }
+
+  const current = picks[rank];
   return (
     <>
-      <section className="visit-block" aria-labelledby="dates-title">
-        <div className="choices-head">
-          <h2 id="dates-title">Choisis tes jours disponibles <small>({selected.length}/{requiredDays})</small></h2>
-          <div className="choices-nav">
-            <button type="button" className="choices-arrow" onClick={() => scrollDays(-1)} disabled={daysEdge.start} aria-label="Jours précédents">
-              <ArrowLeft size={16} strokeWidth={2.6} aria-hidden="true" />
+      <section className="hz-card" aria-labelledby="hz-pick-title">
+        <h2 id="hz-pick-title">{t(requiredDays === 1 ? "Choisissez votre créneau" : "Choisissez {n} créneaux préférés", { n: requiredDays })}</h2>
+        <p>{t("Un créneau par jour. L’équipe retient la date finale parmi vos préférences, selon la disponibilité du propriétaire.")}</p>
+        <div className="hz-priorities" role="group" aria-label={t("Vos préférences")}>
+          {picks.map((pick, index) => (
+            <button key={index} type="button" className={`hz-priority${index === rank ? " active" : ""}${pick ? " filled" : ""}`} aria-pressed={index === rank} onClick={() => setRank(index)}>
+              <small>{t("Choix {n}", { n: index + 1 })}</small>
+              {pick ? <><strong>{format(pick.iso, { day: "numeric", month: "short" })}</strong><span>{pick.slot.replace("-", " – ")}</span></> : <span>{t("À sélectionner")}</span>}
             </button>
-            <button type="button" className="choices-arrow" onClick={() => scrollDays(1)} disabled={daysEdge.end} aria-label="Jours suivants">
-              <ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" />
-            </button>
-          </div>
+          ))}
         </div>
-        <div className="date-options" role="group" aria-labelledby="dates-title" ref={daysRef} onScroll={onDaysScroll}>
-          {days.map((day) => {
-            const full = !available[day.iso]?.length;
+        <p className="hz-counter" aria-live="polite">{t("{n} / {total} préférences sélectionnées", { n: chosen.length, total: requiredDays })}</p>
+      </section>
+
+      <section className="hz-card" aria-labelledby="hz-picker-title">
+        <h2 id="hz-picker-title">{t(RANK_TITLES[rank] ?? "Choix {n}", { n: rank + 1 })}</h2>
+        <p>{t("Créneaux disponibles uniquement")}</p>
+        <div className="hz-dates" role="group" aria-label={t("Jours")}>
+          {days.map((item, index) => {
+            const count = available[item.iso]?.length ?? 0;
             return (
-              <button key={day.iso} type="button" className="date-option" aria-pressed={day.iso in choices} onClick={() => toggleDay(day.iso)}
-                disabled={full || (!(day.iso in choices) && missingDays === 0)} data-full={full || undefined}
-                aria-label={`${day.isToday ? `Aujourd’hui, ${formatVisitDate(day.iso)}` : formatVisitDate(day.iso)}${full ? " — complet" : ""}`}>
-                <span>{day.day}</span>
-                <strong>{day.date}</strong>
-                <span>{full ? "COMPLET" : day.month}</span>
+              <button key={item.iso} type="button" className={`hz-date-btn${index === dayIndex ? " active" : ""}`} aria-pressed={index === dayIndex}
+                disabled={!count} onClick={() => setDayIndex(index)} aria-label={`${capital(format(item.iso, { weekday: "long", day: "numeric", month: "long" }))} · ${count ? t(count === 1 ? "{n} créneau" : "{n} créneaux", { n: count }) : t("Complet")}`}>
+                <span>{item.isToday ? t("Auj.") : format(item.iso, { weekday: "short" })}</span>
+                <strong>{format(item.iso, { day: "numeric" })}</strong>
+                <small>{count ? t(count === 1 ? "{n} créneau" : "{n} créneaux", { n: count }) : t("Complet")}</small>
               </button>
             );
           })}
         </div>
-      </section>
-
-      <section className="choices-card" aria-labelledby="choices-title" aria-live="polite">
-        <div className="choices-head">
-          <h2 id="choices-title">Un créneau pour chaque jour</h2>
-          {selected.length > 1 && (
-            <div className="choices-nav">
-              <button type="button" className="choices-arrow" onClick={() => goTo(currentPage - 1)} disabled={currentPage === 0} aria-label="Jour précédent">
-                <ArrowLeft size={16} strokeWidth={2.6} aria-hidden="true" />
-              </button>
-              <span>{currentPage + 1}/{selected.length}</span>
-              <button type="button" className="choices-arrow" onClick={() => goTo(currentPage + 1)} disabled={currentPage === lastPage} aria-label="Jour suivant">
-                <ArrowRight size={16} strokeWidth={2.6} aria-hidden="true" />
-              </button>
+        {day && (
+          <>
+            <p className="hz-day-label">{capital(format(day.iso, { weekday: "long", day: "numeric", month: "long" }))}<small>{t(slots.length === 1 ? "{n} créneau proposé" : "{n} créneaux proposés", { n: slots.length })}</small></p>
+            <div className="hz-slot-grid" role="radiogroup" aria-labelledby="hz-picker-title">
+              {slots.map((item) => {
+                const other = usedBy(day.iso);
+                const selected = current?.iso === day.iso && current.slot === item.id;
+                return (
+                  <button key={item.id} type="button" role="radio" aria-checked={selected} className={`hz-slot-btn${selected ? " selected" : ""}`}
+                    disabled={other >= 0} onClick={() => choose(item.id)}>
+                    {item.start} – {item.end}
+                    <small>{other >= 0 ? t("Jour déjà choisi (choix {n})", { n: other + 1 }) : selected ? t("Sélectionné") : " "}</small>
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </div>
-        {requiredDays === 0 ? (
-          <p className="choices-empty">Aucun créneau libre pour ce logement dans les 7 prochains jours. Reviens bientôt : de nouveaux créneaux s’ouvrent chaque jour.</p>
-        ) : selected.length === 0 ? (
-          <p className="choices-empty">Sélectionne {requiredDays} jour{requiredDays > 1 ? "s" : ""} ci-dessus.</p>
-        ) : (
-          <ol className="day-slots" ref={trackRef} onScroll={onTrackScroll}>
-            {selected.map((iso, index) => {
-              const titleId = `slot-${iso}`;
-              return (
-                <li key={iso} aria-label={`Jour ${index + 1} sur ${selected.length}`}>
-                  <p id={titleId}><span>{index + 1}</span>{formatVisitDate(iso)}{!choices[iso] && <em>Choisis un créneau</em>}</p>
-                  <div className="slot-options" role="radiogroup" aria-labelledby={titleId}>
-                    {VISIT_SLOTS.filter((item) => available[iso]?.includes(item.id)).map((item) => (
-                      <button key={item.id} type="button" role="radio" aria-checked={choices[iso] === item.id} className="slot-option"
-                        onClick={() => chooseSlot(iso, item.id)}>
-                        {item.start} – {item.end}
-                      </button>
-                    ))}
-                  </div>
-                  {choices[iso] && <SlotActivity activity={activity} date={iso} slot={choices[iso]!} />}
-                </li>
-              );
-            })}
-          </ol>
+          </>
         )}
+        <SlotActivity activity={activity} date={current?.iso ?? null} slot={current?.slot ?? null} />
       </section>
 
       <VisitQuotaNote />
 
-      <div className="manual-note">
-        <CalendarDays size={22} aria-hidden="true" />
-        {rescheduleId
-          ? <p><strong>Nouvelle confirmation</strong><span>Ton ancien rendez-vous est libéré. Notre équipe retient une de tes nouvelles dates, qui apparaîtra dans Mon logement.</span></p>
-          : <p><strong>Confirmation manuelle</strong><span>Notre équipe retient une de tes dates. Le créneau final apparaîtra dans Mon logement.</span></p>}
-      </div>
+      <p className="hz-next-step">
+        <strong>{t(rescheduleId ? "Nouvelle confirmation" : "Après l’envoi")}</strong>
+        {t(rescheduleId
+          ? "Votre ancien rendez-vous est libéré. L’équipe retient une de vos nouvelles dates, qui apparaîtra dans Mon logement."
+          : "Le propriétaire examinera vos préférences. Retrouvez le suivi dans Mon logement.")}
+      </p>
 
       {alreadyRequested && (
-        <p role="status" className="auth-feedback error visit-feedback">
-          Tu as déjà demandé une visite pour ce logement. <Link href="/mon-logement">Voir Mon logement</Link>
+        <p role="status" className="hz-error">
+          {t("Vous avez déjà demandé une visite pour ce logement.")} <Link href="/mon-logement/visites">{t("Mes visites")}</Link>
         </p>
       )}
-
       {feedback && (
-        <p role="alert" className="auth-feedback error visit-feedback">
-          {feedback.message} {feedback.needsAccount && <Link href="/auth">Créer mon compte</Link>}{feedback.needsIdentity && <Link href="/profil/verification#identity">Vérifier mon identité</Link>}
+        <p role="alert" className="hz-error">
+          {feedback.message} {feedback.needsAccount && <Link href="/auth">{t("Créer mon compte")}</Link>}{feedback.needsIdentity && <Link href="/profil/verification#identity">{t("Vérifier mon identité")}</Link>}
         </p>
       )}
 
-      <button type="button" className="primary-button visit-submit" onClick={submit} disabled={!ready || isSubmitting}>
-        {isSubmitting && <Loader2 className="spin-icon" size={18} aria-hidden="true" />}
+      <button type="button" className="hz-action" onClick={submit} disabled={!ready || isSubmitting}>
+        {isSubmitting && <Loader2 className="spin-icon" size={17} aria-hidden="true" />}
         {alreadyRequested
-          ? "Visite déjà demandée"
-          : requiredDays === 0
-          ? "Aucun créneau disponible"
-          : missingDays > 0
-          ? `Choisis encore ${missingDays} jour${missingDays > 1 ? "s" : ""}`
-          : missingSlots > 0
-            ? `Choisis encore ${missingSlots} créneau${missingSlots > 1 ? "x" : ""}`
-            : rescheduleId
-              ? `Envoyer mes nouvelles disponibilités`
-              : `Envoyer mes ${requiredDays} disponibilité${requiredDays > 1 ? "s" : ""}`}
+          ? t("Visite déjà demandée")
+          : chosen.length < requiredDays
+            ? t(requiredDays - chosen.length === 1 ? "Choisissez encore {n} créneau" : "Choisissez encore {n} créneaux", { n: requiredDays - chosen.length })
+            : rescheduleId ? t("Envoyer mes nouvelles disponibilités") : t(requiredDays === 1 ? "Envoyer mon choix" : "Envoyer mes {n} choix", { n: requiredDays })}
+        {ready && <ArrowRight size={17} aria-hidden="true" />}
       </button>
+      <Link href={rescheduleId ? `/mon-logement/visites/${rescheduleId}` : `/logements/${slug}`} className="hz-booking-back">{t(rescheduleId ? "Retour à ma visite" : "Retour au logement")}</Link>
     </>
   );
 }

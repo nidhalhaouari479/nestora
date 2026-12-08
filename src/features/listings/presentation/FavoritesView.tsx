@@ -1,33 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Search } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { useT } from "@/shared/i18n/client";
 import type { Listing } from "../domain/listing";
 import { useFavoriteIds } from "../application/favorites";
-import { ListingCardLarge } from "./ListingCards";
+import { ListingSignatureCard, RemovedFavoriteCard } from "./ListingCards";
 
-// P52 / P53 — houses the student saved with the heart button (most recent first).
-export function FavoritesView({ catalog }: { catalog: Listing[] }) {
+type Props = {
+  catalog: Listing[];
+  // University id → short name, for the "min à pied du campus" line.
+  campusNames: Record<string, string>;
+};
+
+// Favoris — homes saved with the heart (most recent first). A saved home that is no longer
+// published stays listed as "Indisponible" so the student understands why and can remove it.
+export function FavoritesView({ catalog, campusNames }: Props) {
+  const t = useT();
   const ids = useFavoriteIds();
   const byId = new Map(catalog.map((listing) => [listing.id, listing]));
-  const listings = [...ids].reverse().flatMap((id) => byId.get(id) ?? []);
+  const saved = [...ids].reverse();
 
-  if (listings.length === 0) {
+  if (saved.length === 0) {
     return (
-      <section className="fav-empty" aria-labelledby="fav-empty-title">
-        <span className="fav-empty-art" aria-hidden="true"><Heart size={40} strokeWidth={2.2} /></span>
-        <h2 id="fav-empty-title">Ton prochain coup de cœur est encore à découvrir.</h2>
-        <p>Enregistre les logements qui te ressemblent avec le cœur pour les retrouver ici.</p>
-        <Link href="/explore" className="primary-button"><Search size={18} aria-hidden="true" />Explorer les logements</Link>
+      <section className="dc-fav-empty" aria-labelledby="dc-fav-empty-title">
+        <span className="dc-empty-art large" aria-hidden="true" />
+        <h2 id="dc-fav-empty-title">{t("Vos futurs coups de cœur")}</h2>
+        <p>{t("Enregistrez les logements qui vous plaisent pour les retrouver ici.")}</p>
+        <Link href="/explore" className="dc-action">{t("Découvrir les logements")}<ArrowRight className="dc-flip" size={17} aria-hidden="true" /></Link>
       </section>
     );
   }
 
   return (
     <>
-      <p className="fav-count">{listings.length} logement{listings.length > 1 ? "s" : ""} enregistré{listings.length > 1 ? "s" : ""}</p>
-      <div className="fav-list">
-        {listings.map((listing) => <ListingCardLarge key={listing.id} listing={listing} />)}
+      <p className="dc-fav-count">{saved.length === 1 ? t("1 logement enregistré") : t("{n} logements enregistrés", { n: saved.length })}</p>
+      <div className="dc-featured">
+        {saved.map((id) => {
+          const listing = byId.get(id);
+          return listing
+            ? <ListingSignatureCard key={id} listing={listing} campusName={listing.universityId ? campusNames[listing.universityId] : null} />
+            : <RemovedFavoriteCard key={id} listingId={id} />;
+        })}
       </div>
     </>
   );

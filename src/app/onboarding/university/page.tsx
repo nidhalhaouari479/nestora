@@ -9,7 +9,7 @@ export default async function UniversityPage() {
   const universities = await getUniversities();
   return (
     <AppShell>
-      <main className="min-h-dvh bg-cream text-ink">
+      <main className="dc-uni-page">
         <UniversityPicker universities={universities} />
       </main>
     </AppShell>

@@ -3,7 +3,7 @@ import { VISIT_SLOTS, isSlotPast, upcomingVisitDays, type AvailableSlots, type V
 
 const pad = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
-// Free slots for the next 7 days: free in the Nestora calendar AND in the client's calendar
+// Free slots for the next 7 days: free in the AlmaDwell calendar AND in the client's calendar
 // (visit_available_slots). Without Supabase (demo) every future slot is offered.
 export async function getAvailableSlots(listingId: string, clock: VisitClock): Promise<AvailableSlots> {
   const supabase = listingId.startsWith("demo-") ? null : getSupabaseServerClient();

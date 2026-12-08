@@ -8,12 +8,14 @@ import { env } from "@/shared/config/env";
 import { normalizeOtp, resendSignupCode, verifyEmailOtp } from "../application/otp";
 import { getOnboardingProfile, saveOnboardingProfile } from "../application/onboarding-storage";
 import type { OnboardingProfile } from "../domain/onboarding-profile";
+import { useT } from "@/shared/i18n/client";
 
 function formatClock(seconds: number) {
   return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
 }
 
 export function OtpVerification() {
+  const t = useT();
   const router = useRouter();
   const [otp, setOtp] = useState("");
   const [status, setStatus] = useState<"idle" | "verifying" | "success" | "error">("idle");
@@ -56,14 +58,14 @@ export function OtpVerification() {
     if (!profile || status === "verifying") return;
     if (otp.length !== codeLength) {
       setStatus("error");
-      setMessage(`Entre les ${codeLength} chiffres du code.`);
+      setMessage(t("Entre les {n} chiffres du code.", { n: codeLength }));
       return;
     }
 
     setStatus("verifying");
     const result = await verifyEmailOtp(profile.email, otp);
     setStatus(result.ok ? "success" : "error");
-    setMessage(result.ok ? "Compte vérifié. Bienvenue sur Nestora." : result.message);
+    setMessage(result.ok ? t("Compte vérifié. Bienvenue sur AlmaDwell.") : t(result.message));
   }
 
   async function resend() {
@@ -80,10 +82,10 @@ export function OtpVerification() {
       setExpiresIn(env.otpExpirySeconds);
       setResendIn(env.otpResendSeconds);
       setStatus("idle");
-      setMessage("Nouveau code envoyé.");
+      setMessage(t("Nouveau code envoyé."));
     } else {
       setStatus("error");
-      setMessage(result.message);
+      setMessage(t(result.message));
     }
   }
 
@@ -92,19 +94,19 @@ export function OtpVerification() {
   return (
     <section className="verify-content">
       <header className="screen-header">
-        <Link className="back-button" href="/auth" aria-label="Retour"><ChevronLeft size={25} /></Link>
-        <p>Vérification</p>
+        <Link className="back-button" href="/auth" aria-label={t("Retour")}><ChevronLeft size={25} /></Link>
+        <p>{t("Vérification")}</p>
       </header>
       <div className="verify-intro">
         <div className="phone-icon"><Mail size={28} /></div>
-        <h1>Entre le code reçu</h1>
-        <p>Nous avons envoyé un code par <b>email</b> à
+        <h1>{t("Entre le code reçu")}</h1>
+        <p>{t("Nous avons envoyé un code par email à")}
           <strong>{profile?.email ?? "…"}</strong>
         </p>
       </div>
       <form onSubmit={handleSubmit}>
         <label className="otp-entry">
-          <span className="sr-only">Code de vérification</span>
+          <span className="sr-only">{t("Code de vérification")}</span>
           <input autoComplete="one-time-code" inputMode="numeric" maxLength={codeLength} value={otp} autoFocus
             onChange={(event) => { setOtp(normalizeOtp(event.target.value, codeLength)); setStatus("idle"); setMessage(null); }} />
           <span className="otp-digits" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${codeLength}, minmax(0, 1fr))` }}>
@@ -114,19 +116,19 @@ export function OtpVerification() {
           </span>
         </label>
         <div className="otp-meta">
-          <p>{expiresIn > 0 ? `Code valable encore ${formatClock(expiresIn)}` : "Code expiré"}</p>
+          <p>{expiresIn > 0 ? t("Code valable encore {time}", { time: formatClock(expiresIn) }) : t("Code expiré")}</p>
           <button onClick={resend} type="button" disabled={resendIn > 0 || isResending}>
-            {resendIn > 0 ? `Renvoyer (${resendIn}s)` : "Renvoyer"}
+            {resendIn > 0 ? t("Renvoyer ({s}s)", { s: resendIn }) : t("Renvoyer")}
           </button>
         </div>
         <button className="primary-button verify-submit" type="submit" disabled={status === "verifying" || status === "success"}>
           {status === "verifying" && <Loader2 className="spin-icon" size={18} aria-hidden="true" />}
-          Continuer
+          {t("Continuer")}
         </button>
       </form>
       {message && <p role="status" className={`otp-feedback ${status === "error" ? "error" : "success"}`}>{message}</p>}
       <button className="sms-fallback" onClick={resend} type="button" disabled={resendIn > 0 || isResending}>
-        <Info size={17} /><span>Tu n’as rien reçu ? Vérifie tes spams ou <b>{resendIn > 0 ? `renvoie le code dans ${resendIn}s` : "renvoie le code"}</b></span>
+        <Info size={17} /><span>{t("Tu n’as rien reçu ? Vérifie tes spams ou")} <b>{resendIn > 0 ? t("renvoie le code dans {s}s", { s: resendIn }) : t("renvoie le code")}</b></span>
       </button>
     </section>
   );

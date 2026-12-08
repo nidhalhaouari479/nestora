@@ -147,12 +147,12 @@ export async function releaseHold(id: string) {
 export async function submitInstantBooking(holdId: string, payerName: string, amount: number, proof: File) {
   const supabase = getSupabaseBrowserClient();
   const session = await hasSession();
-  if (!session) throw new Error("Connecte-toi pour continuer.");
+  if (!session) throw new Error("Connectez-vous pour continuer.");
   const extension = (proof.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
   const path = `${session.user.id}/${holdId}-${Date.now()}.${extension}`;
   const upload = await supabase.storage.from(PROOF_BUCKET).upload(path, proof, { contentType: proof.type, upsert: false });
-  if (upload.error) throw new Error("Impossible d’envoyer la preuve de paiement. Réessaie.");
+  if (upload.error) throw new Error("Impossible d’envoyer la preuve de paiement. Réessayez.");
   const { data, error } = await supabase.rpc("student_instant_booking", { p_hold: holdId, p_payer_name: payerName, p_amount: amount, p_proof_path: path } as never);
-  if (error) throw new Error(error.message === "identity_required" ? "Vérifie ton identité (carte d’identité ou passeport) depuis ton profil avant de louer." : error.message);
+  if (error) throw new Error(error.message === "identity_required" ? "Vérifiez votre identité (carte d’identité ou passeport) depuis votre profil avant de réserver." : error.message);
   return data as { case_id: string; case_reference: string; payment_reference: string };
 }

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useT } from "@/shared/i18n/client";
+import { SubHead } from "@/features/profile/presentation/parts";
 import {
   AlarmClock, Ban, BadgeCheck, Bell, CalendarCheck, CalendarDays, CalendarX, CheckCheck, Clock3, FileText, Flag, House,
-  KeyRound, Loader2, Lock, Mail, Megaphone, Phone, WalletCards, XCircle, type LucideIcon,
+  KeyRound, Loader2, Lock, Mail, Megaphone, Phone, Settings2, WalletCards, XCircle, type LucideIcon,
 } from "lucide-react";
 import {
   NOTIFICATION_CATEGORIES, formatWhen, loadNotifications, markNotificationsRead, typeInfo,
@@ -21,6 +23,7 @@ const ICONS: Record<NotificationIcon, LucideIcon> = {
 type State = { status: "loading" } | { status: "anonymous" } | { status: "error" } | { status: "ready"; unread: number; items: AppNotification[] };
 
 function NotificationCard({ item, onOpen }: { item: AppNotification; onOpen: (item: AppNotification) => void }) {
+  const t = useT();
   const info = typeInfo(item.type);
   const Icon = ICONS[info.icon];
   const unread = !item.read_at;
@@ -29,17 +32,18 @@ function NotificationCard({ item, onOpen }: { item: AppNotification; onOpen: (it
       <button type="button" className={`nt-card tone-${info.tone}${unread ? " is-unread" : ""}`} onClick={() => onOpen(item)}>
         <span className="nt-icon" aria-hidden="true"><Icon size={20} /></span>
         <span className="nt-copy">
-          <small className="nt-type">{info.label}</small>
+          <small className="nt-type">{t(info.label)}</small>
           <strong>{item.title}</strong>
-          <span>{item.body ? `${item.body} · ` : ""}{formatWhen(item.created_at)}</span>
+          <span>{item.body ? `${item.body} · ` : ""}{formatWhen(item.created_at, t)}</span>
         </span>
-        {unread && <span className="nt-dot" aria-label="Non lue" />}
+        {unread && <span className="nt-dot" aria-label={t("Non lue")} />}
       </button>
     </li>
   );
 }
 
 export function NotificationsView() {
+  const t = useT();
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "loading" });
   const [category, setCategory] = useState<NotificationCategory | "all">("all");
@@ -90,26 +94,31 @@ export function NotificationsView() {
     await markNotificationsRead().catch(() => undefined);
   }
 
-  if (state.status === "loading") return <p className="housing-loading"><Loader2 className="spin-icon" size={20} aria-hidden="true" />Chargement…</p>;
+  const head = (
+    <SubHead title={t("Notifications")} back="/explore" backLabel={t("Accueil")} />
+  );
+  if (state.status === "loading") return <div className="profile-page">{head}<p className="housing-loading"><Loader2 className="spin-icon" size={20} aria-hidden="true" />{t("Chargement…")}</p></div>;
   if (state.status === "anonymous") {
-    return <div className="empty-state"><p>Connecte-toi pour recevoir tes notifications de visites, options et paiements.</p><Link href="/auth" className="secondary-button">Se connecter</Link></div>;
+    return <div className="profile-page">{head}<div className="empty-state"><p>{t("Connectez-vous pour recevoir vos notifications de visites, options et paiements.")}</p><Link href="/auth" className="secondary-button">{t("Se connecter")}</Link></div></div>;
   }
   if (state.status === "error") {
-    return <div className="empty-state"><p>Impossible de charger tes notifications.</p><button type="button" className="secondary-button" onClick={() => { setState({ status: "loading" }); void refresh(); }}>Réessayer</button></div>;
+    return <div className="profile-page">{head}<div className="empty-state"><p>{t("Impossible de charger vos notifications.")}</p><button type="button" className="secondary-button" onClick={() => { setState({ status: "loading" }); void refresh(); }}>{t("Réessayer")}</button></div></div>;
   }
 
   return (
-    <>
+    <div className="profile-page">
+      {head}
       <div className="nt-toolbar">
-        <span className="mh-badge tone-blue">{state.unread} nouvelle{state.unread > 1 ? "s" : ""}</span>
-        {state.unread > 0 && <button type="button" className="text-button nt-mark-all" onClick={markAll}><CheckCheck size={16} aria-hidden="true" />Tout marquer comme lu</button>}
+        <span className="mh-badge tone-blue">{t(state.unread > 1 ? "{n} nouvelles" : "{n} nouvelle", { n: state.unread })}</span>
+        {state.unread > 0 && <button type="button" className="text-button nt-mark-all" onClick={markAll}><CheckCheck size={16} aria-hidden="true" />{t("Tout marquer comme lu")}</button>}
+        <Link href="/profil/notifications" className="text-button nt-prefs"><Settings2 size={16} aria-hidden="true" />{t("Préférences")}</Link>
       </div>
 
       {state.items.length > 0 && (
-        <div className="nt-filters" role="tablist" aria-label="Filtrer par type">
+        <div className="nt-filters" role="tablist" aria-label={t("Filtrer par type")}>
           {NOTIFICATION_CATEGORIES.filter((item) => item.id === "all" || counts[item.id]).map((item) => (
             <button key={item.id} type="button" role="tab" aria-selected={category === item.id} onClick={() => setCategory(item.id)}>
-              {item.label}{item.id !== "all" && <small>{counts[item.id]}</small>}
+              {t(item.label)}{item.id !== "all" && <small>{counts[item.id]}</small>}
             </button>
           ))}
         </div>
@@ -118,12 +127,12 @@ export function NotificationsView() {
       {visible.length === 0 ? (
         <section className="mh-empty">
           <span className="mh-empty-icon" aria-hidden="true"><Bell size={26} /></span>
-          <h2>Aucune notification</h2>
-          <p>Tu seras prévenu ici à chaque étape : visites, options 24 h, paiements, dossier et sécurité du compte.</p>
+          <h2>{t("Aucune notification")}</h2>
+          <p>{t("Vous serez prévenu ici à chaque étape : visites, options 24 h, paiements, dossier et sécurité du compte.")}</p>
         </section>
       ) : (
         <ul className="nt-list">{visible.map((item) => <NotificationCard key={item.id} item={item} onOpen={open} />)}</ul>
       )}
-    </>
+    </div>
   );
 }

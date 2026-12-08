@@ -2,6 +2,7 @@
 
 import { env } from "@/shared/config/env";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
+import { useT } from "@/shared/i18n/client";
 
 function GoogleIcon() {
   return (
@@ -16,7 +17,7 @@ function GoogleIcon() {
 
 function AppleIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="#1c2931">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="#102e4b">
       <path d="M16.37 12.6c-.03-2.6 2.12-3.85 2.22-3.91-1.21-1.77-3.09-2.01-3.76-2.04-1.6-.16-3.12.94-3.93.94-.81 0-2.06-.92-3.39-.89-1.74.03-3.35 1.01-4.25 2.57-1.81 3.14-.46 7.79 1.3 10.34.86 1.25 1.89 2.65 3.23 2.6 1.3-.05 1.79-.84 3.36-.84 1.57 0 2.01.84 3.38.81 1.4-.02 2.28-1.27 3.13-2.52.99-1.45 1.4-2.85 1.42-2.92-.03-.01-2.72-1.04-2.75-4.14zM13.79 4.97c.71-.87 1.2-2.07 1.06-3.27-1.03.04-2.28.69-3.02 1.55-.66.76-1.24 1.99-1.09 3.16 1.15.09 2.33-.58 3.05-1.44z" />
     </svg>
   );
@@ -24,17 +25,18 @@ function AppleIcon() {
 
 // Google / Apple sign-in (providers must be enabled in Supabase → Authentication → Providers).
 export function SocialButtons({ onError }: { onError: (message: string) => void }) {
+  const t = useT();
   async function signIn(provider: "google" | "apple") {
     const { error } = await getSupabaseBrowserClient().auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${env.appUrl}/onboarding/university` },
     });
-    if (error) onError(`Connexion avec ${provider === "google" ? "Google" : "Apple"} indisponible pour le moment.`);
+    if (error) onError(t("Connexion avec {provider} indisponible pour le moment.", { provider: provider === "google" ? "Google" : "Apple" }));
   }
 
   return (
     <>
-      <p className="social-divider">ou</p>
+      <p className="social-divider">{t("ou")}</p>
       <div className="social-buttons">
         <button className="social-button" type="button" onClick={() => signIn("google")}>
           <span className="social-icon"><GoogleIcon /></span>Google

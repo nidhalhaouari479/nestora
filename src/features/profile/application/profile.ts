@@ -67,7 +67,7 @@ export async function changePassword(email: string, current: string, next: strin
   const check = await supabase.auth.signInWithPassword({ email, password: current });
   if (check.error) throw new Error("Mot de passe actuel incorrect.");
   const { error } = await supabase.auth.updateUser({ password: next });
-  if (error) throw new Error(error.message.includes("different") ? "Le nouveau mot de passe doit être différent de l’actuel." : "Impossible de changer le mot de passe. Réessaie.");
+  if (error) throw new Error(error.message.includes("different") ? "Le nouveau mot de passe doit être différent de l’actuel." : "Impossible de changer le mot de passe. Réessayez.");
 }
 
 // End of the current suspension of new options (48 h after an expired option, 7 days after a late confirmation).

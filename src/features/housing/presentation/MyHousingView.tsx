@@ -2,109 +2,116 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Clock3, House, KeyRound, Lock, ReceiptText } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, Hourglass, House, Layers, UserRound, WalletCards } from "lucide-react";
 import { useRemaining } from "@/features/holds/application/holds";
-import { CASE_LABELS, isActiveVisit, type MyHousing } from "../application/my-housing";
-import { MAX_ACTIVE_VISITS, activeCase, activeHolds, isPendingVisit, moveInUnlocked, useMyHousing } from "../application/use-my-housing";
-import { HousingGate, Thumb } from "./HousingParts";
+import { Wordmark } from "@/shared/presentation/components/BrandMark";
+import { useIntlLocale, useT } from "@/shared/i18n/client";
+import { isActiveVisit, visitTime, type MyHousing } from "../application/my-housing";
+import { activeHolds, heroCase, moveProgress, useMyHousing } from "../application/use-my-housing";
+import { HousingGate } from "./HousingParts";
 
-type TileProps = {
-  href?: string; icon: ReactNode; tone: "sand" | "blue" | "teal" | "locked"; badge?: ReactNode;
-  value: ReactNode; title: string; text: string;
-};
+type TileProps = { href: string; tone: "amber" | "blue" | "violet" | "green"; icon: ReactNode; title: string; text: string; children: ReactNode };
 
-function Tile({ href, icon, tone, badge, value, title, text }: TileProps) {
-  const body = (
-    <>
-      <span className="mh-tile-top">
-        <span className={`mh-tile-icon tone-${tone}`} aria-hidden="true">{icon}</span>
-        {badge}
-      </span>
-      <strong className="mh-tile-value">{value}</strong>
-      <span className="mh-tile-title">{title}</span>
-      <small>{text}</small>
-    </>
+function Tile({ href, tone, icon, title, text, children }: TileProps) {
+  return (
+    <Link href={href} className={`hz-tile ${tone}`}>
+      <span className="hz-tile-top"><span aria-hidden="true">{icon}</span><ChevronRight size={15} aria-hidden="true" /></span>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      {children}
+    </Link>
   );
-  const className = `mh-tile${tone === "locked" ? " is-locked" : ""}`;
-  return href ? <Link href={href} className={className}>{body}</Link> : <div className={className} aria-disabled="true">{body}</div>;
 }
 
-// "11 h 42" left on the option that ends first.
-function HoldCountdown({ expiresAt }: { expiresAt: string }) {
+// "4 h 15 min" before the first option expires.
+function HoldTimer({ expiresAt }: { expiresAt: string }) {
   const remaining = useRemaining(expiresAt, 0, 30_000);
-  const minutes = Math.ceil(remaining / 60_000);
-  return <>{`${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`}</>;
-}
-
-function plural(count: number, one: string, many: string) {
-  return count > 1 ? many : one;
+  const minutes = Math.max(0, Math.floor(remaining / 60_000));
+  return <strong>{`${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`}</strong>;
 }
 
 function Hub({ data }: { data: MyHousing }) {
+  const t = useT();
+  const locale = useIntlLocale();
   const { visits, holds, cases } = data;
-  const current = activeCase(cases);
   const live = activeHolds(holds).sort((a, b) => a.expires_at.localeCompare(b.expires_at));
   const activeVisits = visits.filter((visit) => isActiveVisit(visit.status));
-  const confirmed = activeVisits.filter((visit) => visit.status === "confirmed").length;
-  const pending = activeVisits.filter(isPendingVisit).length;
-  const moveIn = moveInUnlocked(cases);
-  const empty = visits.length + holds.length + cases.length === 0;
-
-  const visitText = activeVisits.length === 0
-    ? "Aucune demande active"
-    : [confirmed && `${confirmed === 1 ? "Une" : confirmed} ${plural(confirmed, "confirmée", "confirmées")}`, pending && `${pending === 1 ? "une" : pending} en attente`]
-      .filter(Boolean).join(", ").replace(/^./, (char) => char.toUpperCase());
+  const next = activeVisits
+    .filter((visit) => visit.status === "confirmed" && visitTime(visit))
+    .sort((a, b) => (visitTime(a) ?? 0) - (visitTime(b) ?? 0))[0];
+  const dossier = heroCase(cases);
+  const progress = dossier ? moveProgress(dossier) : null;
+  const renting = cases.some((item) => item.status === "move_in");
+  const plural = (count: number, one: string, many: string) => t(count === 1 ? one : many, { n: count });
+  const nextLabel = next ? `${new Intl.DateTimeFormat(locale, { timeZone: "Africa/Tunis", day: "numeric", month: "short" }).format(visitTime(next)!)} · ${next.slot_start}` : "";
 
   return (
     <>
-      {empty ? (
-        <section className="mh-empty" aria-labelledby="mh-empty-title">
-          <span className="mh-empty-icon" aria-hidden="true"><House size={26} /></span>
-          <h2 id="mh-empty-title">Aucune démarche active</h2>
-          <p>Explore les logements, demande une visite ou pose une option. Tu retrouveras tout ici.</p>
-          <Link href="/explore" className="primary-button">Explorer les logements</Link>
-        </section>
+      {dossier && progress ? (
+        <Link href="/mon-logement/emmenagement" className="hz-hero">
+          <span className="hz-hero-photo" aria-hidden="true"
+            style={{ backgroundImage: `url('${dossier.listing?.photo?.url ?? "/images/listings/studio-thumb.jpg"}')`, backgroundPosition: dossier.listing?.photo?.position ?? "center 35%" }} />
+          <span className="hz-hero-copy">
+            <span className="hz-tag"><i aria-hidden="true" />{t(progress.done ? "Logement actif" : progress.step <= 1 ? "Demande en vérification" : "Dossier actif")}</span>
+            <span>
+              <strong className="hz-hero-title">{dossier.listing?.title ?? t("Mon dossier de location")}</strong>
+              <small>{t(progress.status)}</small>
+            </span>
+          </span>
+          <span className="hz-hero-arrow" aria-hidden="true"><ChevronRight size={18} /></span>
+        </Link>
       ) : (
-        <>
-          <p className="eyebrow">Ton espace personnel</p>
-          <h2 className="mh-headline">Toutes tes démarches, sans bloquer ta recherche.</h2>
-          {current && (
-            <Link href="/mon-logement/dossier" className="mh-case-banner">
-              <Thumb photo={current.listing?.photo} title={current.listing?.title ?? "Logement"} />
-              <span>
-                <small>Dossier actif</small>
-                <strong>{current.listing?.title ?? "Mon dossier de location"}</strong>
-                <span>{CASE_LABELS[current.status].label}{!current.is_complete && current.status === "open" ? " · dossier incomplet" : ""}</span>
-              </span>
-              <ChevronRight size={22} aria-hidden="true" />
-            </Link>
-          )}
-        </>
+        <section className="hz-none" aria-labelledby="hz-none-title">
+          <h2 id="hz-none-title">{t("Votre futur chez-vous")}</h2>
+          <p>{t("Vos dossiers apparaîtront ici après une demande de réservation.")}</p>
+          <Link href="/explore" className="hz-action">{t("Découvrir les logements")}</Link>
+        </section>
       )}
 
-      <div className="mh-tiles">
-        <Tile href="/mon-logement/options" icon={<Clock3 size={22} />} tone="sand"
-          badge={live.length > 0 && <span className="mh-badge tone-sand">Active</span>}
-          value={live[0] ? <HoldCountdown expiresAt={live[0].expires_at} /> : "0"} title="Options 24 h"
-          text={live.length > 0 ? `${live.length} ${plural(live.length, "option active", "options actives")}` : "Aucune option active"} />
-        <Tile href="/mon-logement/visites" icon={<CalendarDays size={22} />} tone="blue"
-          badge={activeVisits.length > 0 && <span className="mh-badge tone-blue">{activeVisits.length} / {MAX_ACTIVE_VISITS}</span>}
-          value={activeVisits.length > 0 ? `${activeVisits.length} ${plural(activeVisits.length, "demande", "demandes")}` : `0 / ${MAX_ACTIVE_VISITS}`}
-          title="Visites" text={visitText} />
-        <Tile href={moveIn ? "/mon-logement/dossier" : "/mon-logement/emmenagement"} icon={<KeyRound size={22} />} tone={moveIn ? "teal" : "locked"}
-          badge={!moveIn && <Lock size={16} className="mh-lock" aria-label="Verrouillé" />}
-          value={moveIn ? "Ouvert" : "Verrouillé"} title="Emménagement"
-          text={moveIn ? "Ton emménagement est en cours" : current ? "Après contrat et paiement intégral" : "Disponible après une location confirmée"} />
-        <Tile href="/mon-logement/loyer" icon={<ReceiptText size={22} />} tone="locked"
-          badge={<Lock size={16} className="mh-lock" aria-label="Verrouillé" />}
-          value={moveIn ? "Après move-in" : "Verrouillé"} title="Suivi du loyer"
-          text={moveIn ? "Échéancier, contrat et reçus" : "Disponible après ton emménagement"} />
+      <div className="hz-section"><h2>{t("Mon suivi")}</h2></div>
+      <div className="hz-grid">
+        <Tile href="/mon-logement/options" tone="amber" icon={<Hourglass size={19} />} title={t("Options 24 h")}
+          text={plural(live.length, "{n} option active", "{n} options actives")}>
+          <span className="hz-meta">
+            {live[0] ? <>{t("La première expire dans")}<HoldTimer expiresAt={live[0].expires_at} /></> : t("Retrouvez votre historique")}
+          </span>
+        </Tile>
+        <Tile href="/mon-logement/visites" tone="blue" icon={<CalendarDays size={19} />} title={t("Mes visites")}
+          text={plural(activeVisits.length, "{n} visite en cours", "{n} visites en cours")}>
+          <span className="hz-meta">{next ? <>{t("Prochaine visite")}<strong>{nextLabel}</strong></> : t("Suivre mes rendez-vous")}</span>
+        </Tile>
+        <Tile href="/mon-logement/emmenagement" tone="violet" icon={<Layers size={19} />} title={t("Emménagement")}
+          text={progress && progress.step > 0 ? t("Étape {n} sur 6", { n: progress.step }) : t("Aucun dossier actif")}>
+          <span className="hz-steps" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, index) => <i key={index} className={progress && index < progress.step ? "on" : ""} />)}
+          </span>
+          <span className="hz-meta">{progress && progress.step > 0 ? t(progress.status) : t("Votre parcours logement")}</span>
+        </Tile>
+        <Tile href="/mon-logement/loyer" tone="green" icon={<WalletCards size={19} />} title={t("Suivi de loyer")}
+          text={t(renting ? "Location active" : "Aucune location active")}>
+          <span className="hz-meta">{t("Paiements et historique")}</span>
+        </Tile>
       </div>
     </>
   );
 }
 
 export function MyHousingView() {
+  const t = useT();
   const { state, retry } = useMyHousing();
-  return <HousingGate state={state} retry={retry}>{(data) => <Hub data={data} />}</HousingGate>;
+  return (
+    <div className="hz-hub">
+      <header className="hz-hub-head">
+        <div className="hz-hub-top">
+          <span className="hz-hub-brand"><House size={19} aria-hidden="true" /><Wordmark /></span>
+          <span className="hz-hub-actions">
+            <Link href="/notifications" aria-label={t("Notifications")}><Bell size={19} aria-hidden="true" /></Link>
+            <Link href="/profil" aria-label={t("Profil")}><UserRound size={19} aria-hidden="true" /></Link>
+          </span>
+        </div>
+        <h1>{t("Mon logement")}</h1>
+      </header>
+      <HousingGate state={state} retry={retry}>{(data) => <Hub data={data} />}</HousingGate>
+    </div>
+  );
 }

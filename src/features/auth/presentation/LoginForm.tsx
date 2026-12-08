@@ -12,11 +12,14 @@ import { saveOnboardingProfile } from "../application/onboarding-storage";
 import { getSelectedUniversity } from "@/features/onboarding/application/universities";
 import { PasswordField } from "./PasswordField";
 import { SocialButtons } from "./SocialButtons";
+import { Wordmark } from "@/shared/presentation/components/BrandMark";
+import { useT } from "@/shared/i18n/client";
 
 type Feedback = { tone: "error" | "success"; message: string };
 
 // Connexion par email OU numéro de téléphone + mot de passe.
 export function LoginForm() {
+  const t = useT();
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -38,7 +41,7 @@ export function LoginForm() {
         router.push("/verify");
         return;
       }
-      setFeedback({ tone: "error", message: result.message });
+      setFeedback({ tone: "error", message: t(result.message) });
       return;
     }
     router.push(getSelectedUniversity() ? "/explore" : "/onboarding/university");
@@ -48,7 +51,7 @@ export function LoginForm() {
   async function handleForgotPassword() {
     const email = normalizeEmail(identifier);
     if (!isEmailIdentifier(identifier) || !isValidEmail(email)) {
-      setFeedback({ tone: "error", message: "Entre ton email (pas ton téléphone) pour recevoir le lien de réinitialisation." });
+      setFeedback({ tone: "error", message: t("Entre ton email (pas ton téléphone) pour recevoir le lien de réinitialisation.") });
       return;
     }
     setFeedback(null);
@@ -56,60 +59,60 @@ export function LoginForm() {
     const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email, { redirectTo: `${env.appUrl}/auth/reset` });
     setIsResetting(false);
     setFeedback(error
-      ? { tone: "error", message: "Impossible d’envoyer le lien. Vérifie l’email et réessaie." }
-      : { tone: "success", message: "Si un compte existe, un lien de réinitialisation vient d’être envoyé." });
+      ? { tone: "error", message: t("Impossible d’envoyer le lien. Vérifie l’email et réessaie.") }
+      : { tone: "success", message: t("Si un compte existe, un lien de réinitialisation vient d’être envoyé.") });
   }
 
   return (
     <section className="auth-content login-content">
       <header className="screen-header">
-        <Link className="back-button" href="/welcome" aria-label="Retour">
+        <Link className="back-button" href="/welcome" aria-label={t("Retour")}>
           <ArrowLeft size={25} strokeWidth={2.5} />
         </Link>
-        <p>nestora</p>
+        <p><Wordmark /></p>
       </header>
 
-      <div className="auth-photo login-photo" role="img" aria-label="Espace étudiant Nestora">
-        <span className="photo-badge">Connecté · Sécurisé · Rapide</span>
+      <div className="auth-photo login-photo" role="img" aria-label={t("Espace étudiant AlmaDwell")}>
+        <span className="photo-badge">{t("Connecté · Sécurisé · Rapide")}</span>
       </div>
 
       <div className="auth-intro login-intro">
-        <h1>Content de te revoir.</h1>
-        <p>Connecte-toi avec ton email ou ton numéro de téléphone.</p>
+        <h1>{t("Content de te revoir.")}</h1>
+        <p>{t("Connecte-toi avec ton email ou ton numéro de téléphone.")}</p>
       </div>
 
       <form onSubmit={handleLogin} className="auth-form login-form">
         <label className="field-label">
-          Email ou téléphone
+          {t("Email ou téléphone")}
           <span className="icon-input">
             <UserRound size={17} aria-hidden="true" />
             <input name="identifier" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false}
-              placeholder="mariem@email.com ou 22 345 678" value={identifier}
+              placeholder={t("mariem@email.com ou 22 345 678")} value={identifier}
               onChange={(event) => { setIdentifier(event.target.value); setFeedback(null); }} required />
           </span>
         </label>
 
-        <PasswordField label="Mot de passe" name="password" autoComplete="current-password" placeholder="Ton mot de passe"
+        <PasswordField label={t("Mot de passe")} name="password" autoComplete="current-password" placeholder={t("Ton mot de passe")}
           value={password} onChange={(value) => { setPassword(value); setFeedback(null); }} />
 
         <button className="forgot-password" disabled={isResetting} onClick={handleForgotPassword} type="button">
-          {isResetting ? "Envoi en cours…" : "Mot de passe oublié ?"}
+          {isResetting ? t("Envoi en cours…") : t("Mot de passe oublié ?")}
         </button>
 
         {feedback && <p role={feedback.tone === "error" ? "alert" : "status"} className={`auth-feedback ${feedback.tone}`}>{feedback.message}</p>}
 
         <button className="primary-button" disabled={isSubmitting} type="submit">
           {isSubmitting && <Loader2 className="spin-icon" size={18} aria-hidden="true" />}
-          Se connecter
+          {t("Se connecter")}
         </button>
       </form>
 
       <SocialButtons onError={(message) => setFeedback({ tone: "error", message })} />
 
-      <Link className="guest-link create-account-link" href="/auth">Pas encore de compte ? Créer un compte</Link>
-      <Link className="login-link" href="/explore">Explorer sans compte</Link>
+      <Link className="guest-link create-account-link" href="/auth">{t("Pas encore de compte ? Créer un compte")}</Link>
+      <Link className="login-link" href="/explore">{t("Explorer sans compte")}</Link>
       <p className="auth-terms">
-        En continuant, tu acceptes les Conditions d&apos;utilisation et la Politique de confidentialité.
+        {t("En continuant, tu acceptes les Conditions d’utilisation et la Politique de confidentialité.")}
       </p>
     </section>
   );

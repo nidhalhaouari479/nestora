@@ -4,6 +4,8 @@ import { type FormEvent, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
+import { Wordmark } from "@/shared/presentation/components/BrandMark";
+import { useT } from "@/shared/i18n/client";
 
 type Feedback = {
   tone: "error" | "success";
@@ -11,6 +13,7 @@ type Feedback = {
 };
 
 export function ResetPasswordForm() {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -24,7 +27,7 @@ export function ResetPasswordForm() {
     if (password.length < 8) {
       setFeedback({
         tone: "error",
-        message: "Le mot de passe doit contenir au moins 8 caracteres.",
+        message: t("Le mot de passe doit contenir au moins {n} caractères.", { n: 8 }),
       });
       return;
     }
@@ -32,7 +35,7 @@ export function ResetPasswordForm() {
     if (password !== confirmPassword) {
       setFeedback({
         tone: "error",
-        message: "Les deux mots de passe ne correspondent pas.",
+        message: t("Les deux mots de passe ne correspondent pas."),
       });
       return;
     }
@@ -44,41 +47,41 @@ export function ResetPasswordForm() {
     setFeedback({
       tone: error ? "error" : "success",
       message: error
-        ? "Lien invalide ou expire. Demande un nouveau lien."
-        : "Mot de passe mis a jour. Tu peux te connecter.",
+        ? t("Lien invalide ou expiré. Demande un nouveau lien.")
+        : t("Mot de passe mis à jour. Tu peux te connecter."),
     });
   }
 
   return (
     <section className="auth-content login-content">
       <header className="screen-header">
-        <Link className="back-button" href="/auth/login" aria-label="Retour">
+        <Link className="back-button" href="/auth/login" aria-label={t("Retour")}>
           <ArrowLeft size={25} strokeWidth={2.5} />
         </Link>
-        <p>nestora</p>
+        <p><Wordmark /></p>
       </header>
 
       <div className="auth-intro reset-intro">
-        <h1>Nouveau mot de passe.</h1>
-        <p>Choisis un mot de passe securise pour retrouver ton compte Nestora.</p>
+        <h1>{t("Nouveau mot de passe.")}</h1>
+        <p>{t("Choisis un mot de passe sécurisé pour retrouver ton compte AlmaDwell.")}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="auth-form login-form">
         <label className="field-label">
-          Nouveau mot de passe
+          {t("Nouveau mot de passe")}
           <span className="icon-input">
             <Lock size={17} aria-hidden="true" />
             <input
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
-              placeholder="Minimum 8 caracteres"
+              placeholder={t("Minimum {n} caractères", { n: 8 })}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
             />
             <button
-              aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              aria-label={showPassword ? t("Masquer le mot de passe") : t("Afficher le mot de passe")}
               className="password-toggle"
               onClick={() => setShowPassword((value) => !value)}
               type="button"
@@ -89,14 +92,14 @@ export function ResetPasswordForm() {
         </label>
 
         <label className="field-label">
-          Confirmer le mot de passe
+          {t("Confirmer le mot de passe")}
           <span className="icon-input">
             <Lock size={17} aria-hidden="true" />
             <input
               name="confirmPassword"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
-              placeholder="Repete le mot de passe"
+              placeholder={t("Répète le mot de passe")}
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               required
@@ -112,12 +115,12 @@ export function ResetPasswordForm() {
 
         <button className="primary-button" disabled={isSubmitting} type="submit">
           {isSubmitting ? <Loader2 className="spin-icon" size={18} /> : null}
-          Mettre a jour
+          {t("Mettre à jour")}
         </button>
       </form>
 
       <Link className="guest-link" href="/auth/login">
-        Retour a la connexion
+        {t("Retour à la connexion")}
       </Link>
     </section>
   );

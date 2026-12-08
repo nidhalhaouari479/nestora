@@ -78,3 +78,29 @@ export function formatPrice(value: number) {
 export function mapsUrl(listing: Listing) {
   return listing.mapsUrl ?? `https://maps.google.com/?q=${encodeURIComponent(`${listing.neighborhood}, ${listing.city}`)}`;
 }
+
+// ── Locale-aware helpers (AlmaDwell redesign). Labels are French keys, translated with t() by the caller.
+
+export function availableMonthIndex(listing: Listing) {
+  return parseIsoDate(listing.availableFrom).getUTCMonth();
+}
+
+// "septembre" / "September" / "سبتمبر".
+export function monthName(month: number, intlLocale: string, style: "long" | "short" = "long") {
+  return new Intl.DateTimeFormat(intlLocale, { month: style, timeZone: "UTC" }).format(new Date(Date.UTC(2024, month, 1)));
+}
+
+// "750" / "1 200" in the student's language (Latin digits in Arabic too).
+export function formatAmount(value: number, intlLocale: string) {
+  return new Intl.NumberFormat(intlLocale).format(value);
+}
+
+// A published listing without any free place is shown as "Indisponible".
+export function isUnavailable(listing: Listing) {
+  return listing.availablePlaces <= 0;
+}
+
+// First photo of the listing (null: the card shows "Photo non disponible").
+export function coverPhoto(listing: Listing) {
+  return listing.photos[0] ?? null;
+}

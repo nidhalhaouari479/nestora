@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { useT } from "@/shared/i18n/client";
 import { HoldStatusGate } from "./HoldStatusGate";
 import { useHold } from "./useHold";
 
@@ -11,8 +12,9 @@ const STEPS = [
   { title: "Préparation du contrat", text: "Disponible après validation du paiement", state: "todo" },
 ] as const;
 
-// P23 — Instant Booking received: proof saved, payment under review, contract next.
+// Instant Booking received: proof saved, payment under review, contract next.
 export function BookingSent({ id }: { id: string }) {
+  const t = useT();
   const { state, refresh } = useHold(id);
   if (state.status !== "ready") return <HoldStatusGate state={state} onRetry={refresh} />;
   const { hold } = state;
@@ -20,26 +22,26 @@ export function BookingSent({ id }: { id: string }) {
 
   return (
     <>
-      <div className="booking-hero" style={{ backgroundImage: `url('${photo?.url ?? "/images/listings/studio-thumb.jpg"}')`, backgroundPosition: photo?.position }}>
-        <span className="booking-hero-check" aria-hidden="true"><Check size={30} strokeWidth={3} /></span>
+      <div className="hz-sent-hero" style={{ backgroundImage: `url('${photo?.url ?? "/images/listings/studio-thumb.jpg"}')`, backgroundPosition: photo?.position }}>
+        <span className="hz-sent-check" aria-hidden="true"><Check size={30} strokeWidth={3} /></span>
       </div>
-      <div className="booking-sent">
-        <h1>Instant Booking envoyé</h1>
-        <p>Ta preuve de paiement a été reçue. Nous vérifions maintenant le transfert avant de poursuivre la location.</p>
-        {hold.case && <p className="booking-ref">Dossier {hold.case.reference}{hold.case.payment_reference ? ` · Paiement ${hold.case.payment_reference}` : ""}</p>}
-
-        <section className="next-steps booking-steps" aria-label="Prochaines étapes">
-          <ol>
-            {STEPS.map((step, index) => (
-              <li key={step.title} className={`step-${step.state}`} aria-current={step.state === "current" ? "step" : undefined}>
-                <span className="step-marker">{step.state === "done" ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : index + 1}</span>
-                <span><strong>{step.title}</strong><small>{step.text}</small></span>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <Link href="/mon-logement" className="primary-button hold-bottom-cta">Ouvrir Mon logement</Link>
+      <div className="hz-sent">
+        <h1>{t("Instant Booking envoyé")}</h1>
+        <p>{t("Votre preuve de paiement a été reçue. Nous vérifions maintenant le virement avant de poursuivre la location.")}</p>
+        {hold.case && (
+          <p className="hz-ref">
+            {t("Dossier {ref}", { ref: hold.case.reference })}{hold.case.payment_reference ? ` · ${t("Paiement {ref}", { ref: hold.case.payment_reference })}` : ""}
+          </p>
+        )}
+        <ol className="hz-steps-list" aria-label={t("Prochaines étapes")}>
+          {STEPS.map((step, index) => (
+            <li key={step.title} className={step.state} aria-current={step.state === "current" ? "step" : undefined}>
+              <span aria-hidden="true">{step.state === "done" ? <Check size={13} strokeWidth={3} /> : index + 1}</span>
+              <span><strong>{t(step.title)}</strong><small>{t(step.text)}</small></span>
+            </li>
+          ))}
+        </ol>
+        <Link href="/mon-logement" className="hz-action">{t("Ouvrir Mon logement")}</Link>
       </div>
     </>
   );

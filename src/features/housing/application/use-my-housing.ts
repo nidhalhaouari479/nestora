@@ -51,6 +51,34 @@ export function moveInUnlocked(cases: MyCase[]) {
   return cases.some((item) => item.status === "move_in" || item.status === "closed");
 }
 
+// The case shown on the « Mon logement » hero: the one in progress, else the latest finished one.
+export function heroCase(cases: MyCase[]) {
+  return activeCase(cases) ?? cases.find((item) => item.status === "closed" || item.status === "move_in") ?? null;
+}
+
+// Move-in journey in 6 steps (prototype « Étape x sur 6 »), derived from the rental case and its payments:
+// 1 booking deposit · 2 lease contract · 3 balance payment · 4 arrival · 5 keys · 6 done.
+export type MoveProgress = { step: number; status: string; done: boolean };
+
+export function moveProgress(item: MyCase): MoveProgress {
+  const balances = (item.payments ?? []).filter((payment) => payment.kind === "balance");
+  switch (item.status) {
+    case "open":
+    case "payment_review":
+      return { step: 1, status: "Paiement en vérification", done: false };
+    case "contract":
+      if (balances.some((payment) => payment.status === "reconciled")) return { step: 4, status: "Arrivée à confirmer", done: false };
+      if (balances.some((payment) => payment.status === "submitted")) return { step: 3, status: "Paiement en vérification", done: false };
+      return { step: 2, status: "Contrat en préparation", done: false };
+    case "move_in":
+      return { step: 5, status: "Arrivée confirmée", done: false };
+    case "closed":
+      return { step: 6, status: "Dossier finalisé", done: true };
+    default:
+      return { step: 0, status: "Dossier annulé", done: false };
+  }
+}
+
 // "22 août" from an ISO date (no time zone shift).
 export function shortDate(iso: string) {
   const [year, month, day] = iso.split("-").map(Number);

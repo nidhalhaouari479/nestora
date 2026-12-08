@@ -59,7 +59,7 @@ export const STATE_LABELS: Record<VerificationState, string> = {
   rejected: "Refusé",
 };
 
-export const IDENTITY_REQUIRED_MESSAGE = "Vérifie ton identité (carte d’identité ou passeport) avant de demander une visite ou de louer.";
+export const IDENTITY_REQUIRED_MESSAGE = "Vérifiez votre identité (carte d’identité ou passeport) avant de demander une visite ou de louer.";
 
 export function stateOf(request: VerificationRequest | null): VerificationState {
   return request?.status ?? "none";
@@ -145,7 +145,7 @@ export function useIdentityReady(): "checking" | "anonymous" | "ready" | "missin
 
 export function validateDocument(file: File, imagesOnly = false) {
   const types = imagesOnly ? PHOTO_TYPES : DOCUMENT_TYPES;
-  if (!types.includes(file.type)) return imagesOnly ? "Ajoute une image JPG, PNG ou WEBP." : "Ajoute une photo (JPG, PNG, WEBP, HEIC) ou un PDF.";
+  if (!types.includes(file.type)) return imagesOnly ? "Ajoutez une image JPG, PNG ou WEBP." : "Ajoutez une photo (JPG, PNG, WEBP, HEIC) ou un PDF.";
   if (file.size > DOCUMENT_MAX_BYTES) return "Le fichier dépasse 10 Mo.";
   return null;
 }
@@ -154,14 +154,14 @@ export function validateDocument(file: File, imagesOnly = false) {
 export async function submitVerification(kind: VerificationKind, documentType: DocumentType, documentNumber: string | null, files: File[]) {
   const supabase = getSupabaseBrowserClient();
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error("Connecte-toi pour continuer.");
+  if (!session) throw new Error("Connectez-vous pour continuer.");
   const stamp = Date.now();
   const paths: string[] = [];
   for (const [index, file] of files.entries()) {
     const extension = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
     const path = `${session.user.id}/${kind}/${stamp}-${index + 1}.${extension}`;
     const upload = await supabase.storage.from(DOCUMENTS_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-    if (upload.error) throw new Error("Impossible d’envoyer le document. Réessaie.");
+    if (upload.error) throw new Error("Impossible d’envoyer le document. Réessayez.");
     paths.push(path);
   }
   const { error } = await supabase.rpc("student_submit_verification", {

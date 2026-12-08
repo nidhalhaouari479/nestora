@@ -1,194 +1,263 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, Bell, CalendarDays, ChevronRight, Clock3, FileText, Gift, Heart, Loader2, LogOut, Mail, Phone, Settings, ShieldAlert, ShieldCheck, UserRound, WalletCards } from "lucide-react";
-import { formatDeadline, STUDENT_HOLDS_LIMIT } from "@/features/holds/application/holds";
-import { isActiveVisit, loadMyHousing, type MyHousing } from "@/features/housing/application/my-housing";
-import { MAX_ACTIVE_VISITS, activeCase, activeHolds } from "@/features/housing/application/use-my-housing";
-import { useVisitQuota } from "@/features/visits/application/visit-quota";
-import { formatPhone } from "@/features/auth/application/credentials";
-import { loadVerificationStatus, stateOf, STATE_LABELS, type VerificationStatus } from "@/features/verification/application/verification";
-import { ProgressAvatar } from "@/features/verification/presentation/ProgressAvatar";
-import { CHANNEL_LABELS, loadProfile, loadSuspension, loadUniversities, signOut, type StudentProfile } from "../application/profile";
+import {
+  ArrowRight, Bell, Camera, Check, ChevronRight, CircleHelp, Clock3, Gift, Globe, GraduationCap, IdCard, Info,
+  KeyRound, Layers, Loader2, LogOut, Mail, Pencil, Phone, ShieldCheck, TriangleAlert, UserRound,
+} from "lucide-react";
+import { useLocale, useT } from "@/shared/i18n/client";
+import { LOCALE_NAMES } from "@/shared/i18n/locale";
+import { CASE_LABELS, type MyCase } from "@/features/housing/application/my-housing";
+import { signOut } from "../application/profile";
+import {
+  activeCases, contactState, identityState, overallState, requiredDone, useProfileData,
+  type ProfileData, type ProfileOverall, type RequirementState,
+} from "../application/use-profile";
+import { Avatar, LoadError, Loading, MainHead, MenuRow, Sheet, SignedOut, initialsOf } from "./parts";
 
-type State =
-  | { status: "loading" } | { status: "anonymous" } | { status: "error" }
-  | { status: "ready"; profile: StudentProfile; university: string | null; housing: MyHousing | null; suspendedUntil: string | null; verification: VerificationStatus | null };
+// Profil V4 (renderProfile + profileV2Identity + profileV2Verification + profileActiveDossiers).
 
-function Row({ href, icon, title, text, tone = "sand" }: { href: string; icon: ReactNode; title: string; text: string; tone?: "sand" | "teal" }) {
+const STATUS: Record<ProfileOverall, { label: string; tone: string; icon: typeof Check }> = {
+  ok: { label: "Profil vérifié", tone: "", icon: Check },
+  missing: { label: "À compléter", tone: "warm", icon: Info },
+  pending: { label: "Vérification en cours", tone: "warm", icon: Clock3 },
+  fix: { label: "Correction requise", tone: "fix", icon: TriangleAlert },
+};
+
+export function ProfileStatus({ state }: { state: ProfileOverall }) {
+  const t = useT();
+  const { label, tone, icon: Icon } = STATUS[state];
+  return <span className={`profile-status ${tone}`}><Icon size={13} aria-hidden="true" />{t(label)}</span>;
+}
+
+function IdentityCard({ data }: { data: ProfileData }) {
+  const t = useT();
+  const { profile, verification, university } = data;
+  const name = `${profile.first_name} ${profile.last_name}`.trim() || t("Étudiant");
+  const done = requiredDone(data);
   return (
-    <Link href={href} className="pf-row">
-      <span className={`pf-row-icon tone-${tone}`} aria-hidden="true">{icon}</span>
-      <span className="pf-row-copy"><strong>{title}</strong><small>{text}</small></span>
-      <ChevronRight size={18} aria-hidden="true" />
+    <section className="pv2-identity" aria-label={t("Mon compte")}>
+      <div className="pv2-idrow">
+        <div className="pv2-avatarwrap" style={{ ["--verification-progress" as string]: `${done * 50}%` }}
+          role="group" aria-label={t("{n} vérifications obligatoires validées sur 2", { n: done })}>
+          <Avatar initials={initialsOf(profile.first_name, profile.last_name)} photoPath={verification?.photo_path ?? null} />
+          <Link href="/profil/verification#photo" className="pv2-photobtn" aria-label={t("Modifier la photo (facultatif)")}><Camera size={13} aria-hidden="true" /></Link>
+        </div>
+        <div className="pv2-name">
+          <h2>{name}</h2>
+          <div className="profile-school"><GraduationCap size={15} aria-hidden="true" />{university?.name ?? t("Établissement à renseigner")}</div>
+        </div>
+        <Link href="/profil/informations" className="profile-edit" aria-label={t("Modifier mes informations")}><Pencil size={16} aria-hidden="true" /></Link>
+      </div>
+      <div className="pv2-idfoot">
+        <span className="pv2-account-label">{t("Compte étudiant")}</span>
+        <ProfileStatus state={overallState(data)} />
+      </div>
+    </section>
+  );
+}
+
+export function ReferralEntry() {
+  const t = useT();
+  return (
+    <Link href="/profil/parrainage" className="pv5-ref-entry">
+      <span className="pv5-entry-icon" aria-hidden="true"><Gift size={24} /></span>
+      <span className="pv5-entry-copy">
+        <strong>{t("Parrainer et gagner")}</strong>
+        <small>{t("Invitez vos amis avec votre code personnel.")}</small>
+      </span>
+      <span className="pv5-entry-arrow" aria-hidden="true"><ChevronRight size={16} className="ad-flip" /></span>
     </Link>
   );
 }
 
-function Stat({ icon, value, label, tone }: { icon: ReactNode; value: string; label: string; tone: "teal" | "blue" | "sand" | "alert" }) {
+const JOURNEY: Record<Exclude<ProfileOverall, "ok">, { title: string; text: string; icon: typeof IdCard; action: string }> = {
+  missing: { title: "Complétez votre profil", text: "Les informations à vérifier sont indiquées ci-dessous.", icon: IdCard, action: "Compléter mon profil" },
+  pending: { title: "Vérification en cours", text: "Nous examinons les informations que vous avez transmises.", icon: Clock3, action: "Suivre ma vérification" },
+  fix: { title: "Une correction est nécessaire", text: "Consultez le document concerné et les détails de la correction.", icon: TriangleAlert, action: "Voir la correction" },
+};
+
+function stepLabel(kind: "identity" | "contact", state: RequirementState) {
+  if (state === "ok") return "Vérification terminée";
+  if (state === "pending") return "Transmis · en cours d’examen";
+  if (state === "fix") return "Justificatif à corriger";
+  return kind === "identity" ? "Document à fournir" : "À vérifier";
+}
+
+function Verification({ data }: { data: ProfileData }) {
+  const t = useT();
+  const overall = overallState(data);
+  const steps = [
+    { kind: "identity" as const, icon: IdCard, title: "Pièce d’identité", state: identityState(data), href: "/profil/verification#identity" },
+    { kind: "contact" as const, icon: Phone, title: "Téléphone", state: contactState(data), href: "/profil/verification#phone" },
+  ];
+
+  if (overall === "ok") {
+    return (
+      <>
+        <div className="pv2-heading"><h2>{t("Mon identité")}</h2></div>
+        <section className="pv2-verified">
+          <div className="pv2-trust-top">
+            <span className="pv2-trust-icon" aria-hidden="true"><ShieldCheck size={24} /></span>
+            <div><strong>{t("Votre compte est vérifié")}</strong></div>
+          </div>
+          <div className="pv2-trust-grid">
+            {steps.map((step) => (
+              <Link key={step.kind} href={step.href}>
+                <step.icon size={19} aria-hidden="true" />
+                <div><strong>{t(step.kind === "identity" ? "Identité" : "Téléphone")}</strong><small>{t(step.kind === "identity" ? "Vérifiée" : "Vérifié")}</small></div>
+                <Check size={13} aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  const journey = JOURNEY[overall];
   return (
-    <li className={`pf-stat tone-${tone}`}>
-      <span aria-hidden="true">{icon}</span>
-      <strong>{value}</strong>
-      <small>{label}</small>
-    </li>
+    <>
+      <div className="pv2-heading"><h2>{t("Mon identité")}</h2><small>{t(overall === "pending" ? "Suivi en cours" : "Votre prochaine étape")}</small></div>
+      <section className={`pv2-journey${overall === "fix" ? " fix" : ""}`}>
+        <div className="pv2-trust-top">
+          <span className="pv2-trust-icon" aria-hidden="true"><journey.icon size={24} /></span>
+          <div><strong>{t(journey.title)}</strong><p>{t(journey.text)}</p></div>
+        </div>
+        <div className="pv2-steps">
+          {steps.map((step) => {
+            const Icon = step.state === "ok" ? Check : step.state === "pending" ? Clock3 : step.state === "fix" ? TriangleAlert : step.icon;
+            return (
+              <Link key={step.kind} href={step.href} className="pv2-step">
+                <span className={`pv2-node ${step.state}`} aria-hidden="true"><Icon size={19} /></span>
+                <div><strong>{t(step.title)}</strong><small>{t(stepLabel(step.kind, step.state))}</small></div>
+                <ChevronRight size={15} aria-hidden="true" className="ad-flip" />
+              </Link>
+            );
+          })}
+        </div>
+        <div className="pv2-optional"><Info size={15} aria-hidden="true" />{t("Photo facultative · justificatif étudiant si requis")}</div>
+        <Link href="/profil/verification" className="profile-btn is-primary">{t(journey.action)}<ArrowRight size={17} aria-hidden="true" className="ad-flip" /></Link>
+      </section>
+    </>
+  );
+}
+
+function caseLink(item: MyCase) {
+  return item.status === "move_in" ? "/mon-logement/emmenagement" : "/mon-logement/dossier";
+}
+
+function ActiveDossiers({ data }: { data: ProfileData }) {
+  const t = useT();
+  const active = activeCases(data.housing);
+  return (
+    <>
+      <div className="pv2-heading"><h2>{t("Dossiers actifs")}</h2><small>{active.length ? t("{n} en cours", { n: active.length }) : ""}</small></div>
+      <div className="profile-dossiers">
+        {active.length ? active.map((item) => {
+          const title = item.listing?.title ?? item.reference;
+          return (
+            <Link key={item.id} href={caseLink(item)} className="profile-dossier" aria-label={t("Ouvrir le dossier {name}", { name: title })}>
+              {item.listing?.photo?.url
+                // eslint-disable-next-line @next/next/no-img-element -- listing photo from the media bucket
+                ? <img src={item.listing.photo.url} alt="" style={{ objectPosition: item.listing.photo.position }} />
+                : <span className="profile-dossier-ph" aria-hidden="true"><Layers size={20} /></span>}
+              <span className="profile-dossier-copy">
+                <strong>{title}</strong>
+                <small><Clock3 size={12} aria-hidden="true" />{t(CASE_LABELS[item.status]?.label ?? item.status)}</small>
+              </span>
+              <ChevronRight size={15} aria-hidden="true" className="ad-flip" />
+            </Link>
+          );
+        }) : (
+          <div className="profile-dossier-empty"><Layers size={19} aria-hidden="true" /><span>{t("Aucun dossier actif pour le moment.")}</span></div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function LogoutSheet({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  async function leave() {
+    setBusy(true);
+    await signOut();
+    router.replace("/auth");
+  }
+  return (
+    <Sheet title={t("Déconnexion")} onClose={onClose}>
+      <div className="profile-logout-dialog">
+        <div className="profile-logout-emblem" aria-hidden="true"><LogOut size={29} className="ad-flip" /></div>
+        <h2>{t("Se déconnecter ?")}</h2>
+        <p>{t("Souhaitez-vous vraiment vous déconnecter de votre compte ?")}</p>
+        <div className="profile-logout-actions">
+          <button type="button" className="profile-btn is-outline" onClick={onClose}>{t("Annuler")}</button>
+          <button type="button" className="profile-btn is-danger" onClick={leave} disabled={busy}>
+            {busy && <Loader2 className="spin-icon" size={17} aria-hidden="true" />}{t("Se déconnecter")}
+          </button>
+        </div>
+      </div>
+    </Sheet>
   );
 }
 
 export function ProfileView() {
-  const router = useRouter();
-  const [state, setState] = useState<State>({ status: "loading" });
+  const t = useT();
+  const locale = useLocale();
+  const { state, refresh } = useProfileData();
   const [leaving, setLeaving] = useState(false);
-  const quota = useVisitQuota();
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const profile = await loadProfile();
-        if (!profile) {
-          if (alive) setState({ status: "anonymous" });
-          return;
-        }
-        const [universities, housing, suspendedUntil, verification] = await Promise.all([
-          loadUniversities(), loadMyHousing().catch(() => null), loadSuspension().catch(() => null), loadVerificationStatus().catch(() => null),
-        ]);
-        const university = universities.find((item) => item.id === profile.university_id)?.name ?? null;
-        if (alive) setState({ status: "ready", profile, university, housing, suspendedUntil, verification });
-      } catch {
-        if (alive) setState({ status: "error" });
-      }
-    })();
-    return () => { alive = false; };
-  }, []);
+  let content;
+  if (state.status === "loading") content = <Loading />;
+  else if (state.status === "anonymous") content = <SignedOut text={t("Connectez-vous pour retrouver votre profil, vos vérifications et vos dossiers.")} />;
+  else if (state.status === "error") content = <LoadError onRetry={refresh} />;
+  else {
+    const { data } = state;
+    const photoMissing = overallState(data) === "ok" && !data.verification?.photo_path;
+    content = (
+      <>
+        <IdentityCard data={data} />
+        <ReferralEntry />
+        <Verification data={data} />
+        {photoMissing && (
+          <Link href="/profil/verification#photo" className="pv2-photo-note">
+            <Camera size={17} aria-hidden="true" />
+            <span><strong>{t("Ajouter une photo")}</strong><small>{t("Facultatif · votre profil reste vérifié")}</small></span>
+            <ChevronRight size={15} aria-hidden="true" className="ad-flip" />
+          </Link>
+        )}
+        <ActiveDossiers data={data} />
 
-  async function logout() {
-    setLeaving(true);
-    await signOut();
-    router.replace("/auth");
-  }
-
-  if (state.status === "loading") {
-    return <p className="housing-loading"><Loader2 className="spin-icon" size={20} aria-hidden="true" />Chargement de ton profil…</p>;
-  }
-  if (state.status === "anonymous") {
-    return (
-      <div className="empty-state">
-        <p>Connecte-toi pour voir ton profil, tes visites gratuites et tes options.</p>
-        <Link href="/auth" className="secondary-button">Se connecter</Link>
-      </div>
+        <div className="profile-section-label">{t("Mon compte")}</div>
+        <div className="profile-group">
+          <MenuRow href="/profil/informations" icon={<UserRound size={22} aria-hidden="true" />} title={t("Mes informations")} sub={t("Identité, coordonnées et études")} />
+          <MenuRow href="/profil/verification" icon={<ShieldCheck size={22} aria-hidden="true" />} title={t("Vérification du compte")} />
+        </div>
+        <div className="profile-section-label">{t("Préférences et sécurité")}</div>
+        <div className="profile-group">
+          <MenuRow href="/profil/notifications" icon={<Bell size={22} aria-hidden="true" />} title={t("Notifications")} />
+          <MenuRow href="/profil/securite" icon={<KeyRound size={22} aria-hidden="true" />} title={t("Sécurité du compte")} />
+          <MenuRow href="/profil/langue" icon={<Globe size={22} aria-hidden="true" />} title={t("Langue de l’application")} sub={LOCALE_NAMES[locale]} />
+        </div>
+        <div className="profile-section-label">{t("Assistance")}</div>
+        <div className="profile-group">
+          <MenuRow href="/profil/faq" icon={<CircleHelp size={22} aria-hidden="true" />} title={t("FAQ — Questions fréquentes")} />
+          <MenuRow href="/profil/assistance" icon={<Mail size={22} aria-hidden="true" />} title={t("Contacter l’assistance")} />
+        </div>
+        <button type="button" className="pv2-logout" onClick={() => setLeaving(true)}><LogOut size={17} aria-hidden="true" className="ad-flip" />{t("Déconnexion")}</button>
+        {leaving && <LogoutSheet onClose={() => setLeaving(false)} />}
+      </>
     );
   }
-  if (state.status === "error") {
-    return (
-      <div className="empty-state">
-        <p>Impossible de charger ton profil pour le moment.</p>
-        <button type="button" className="secondary-button" onClick={() => window.location.reload()}>Réessayer</button>
-      </div>
-    );
-  }
-
-  const { profile, university, housing, suspendedUntil, verification } = state;
-  const name = `${profile.first_name} ${profile.last_name}`.trim() || "Étudiant";
-  // Before migration 202611250003 the verification status is missing: e-mail + phone as before.
-  const done = verification?.done ?? (Number(profile.is_email_verified) + Number(profile.is_phone_verified));
-  const total = verification?.total ?? 2;
-  const verified = done >= total;
-  const percent = Math.round((done / total) * 100);
-  const steps = verification ? [
-    { id: "identity", label: "Identité", hint: "Obligatoire pour visiter ou louer", state: stateOf(verification.identity) },
-    ...(verification.email ? [{ id: "email", label: "E-mail", hint: "Code envoyé par e-mail", state: verification.email.verified ? "approved" as const : "none" as const }] : []),
-    { id: "phone", label: "Téléphone", hint: "Code par SMS", state: verification.phone.verified ? "approved" as const : "none" as const },
-    { id: "faculty", label: "Faculté", hint: verification.partner && !verification.partner.eligible ? `★ −${Number(verification.partner.discount_pct)} % sur ton loyer une fois vérifiée` : "Attestation ou carte étudiant", state: stateOf(verification.faculty) },
-    { id: "photo", label: "Photo de profil", hint: "Facultatif", state: stateOf(verification.photo) },
-  ] : [];
-  const visits = housing?.visits.filter((visit) => isActiveVisit(visit.status)).length ?? 0;
-  const holds = housing ? activeHolds(housing.holds).length : 0;
-  const currentCase = housing ? activeCase(housing.cases) : null;
-  const memberSince = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.created_at));
 
   return (
-    <>
-      <section className="pf-hero" aria-label="Mon compte">
-        <ProgressAvatar initial={name.charAt(0).toUpperCase()} photoPath={verification?.photo_path ?? null} done={done} total={total} />
-        <div>
-          <h2>{name}</h2>
-          <p>{university ?? "Faculté non renseignée"}</p>
-          <span className={`pf-badge${verified ? "" : " is-pending"}`}>
-            {verified ? <><BadgeCheck size={14} aria-hidden="true" />Profil vérifié</> : `Profil vérifié à ${percent} %`}
-          </span>
-        </div>
-      </section>
-
-      {verification && !verified && (
-        <section className="pf-card vf-todo" aria-labelledby="vf-todo-title">
-          <div className="vf-todo-head">
-            <h2 id="vf-todo-title" className="pf-card-title">Complète ton profil</h2>
-            <span className="mh-badge tone-blue">{done} / {total}</span>
-          </div>
-          <ul>
-            {steps.map((step) => (
-              <li key={step.id}>
-                <Link href={`/profil/verification#${step.id}`} className={`vf-todo-row is-${step.state}`}>
-                  <span className="vf-todo-dot" aria-hidden="true">{step.state === "approved" ? <BadgeCheck size={16} /> : null}</span>
-                  <span className="pf-row-copy"><strong>{step.label}</strong><small>{step.state === "none" ? step.hint : STATE_LABELS[step.state]}</small></span>
-                  <ChevronRight size={18} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {!verification.identity_ready && <p className="vf-todo-note">Ton identité est nécessaire pour demander une visite ou louer un logement.</p>}
-        </section>
-      )}
-
-      <ul className="pf-stats" aria-label="Mon activité">
-        <Stat icon={<Gift size={18} />} tone={quota && quota.free_left === 0 ? "sand" : "teal"}
-          value={quota ? `${quota.free_left} / ${quota.free_total}` : "—"} label="Visites gratuites restantes" />
-        <Stat icon={<CalendarDays size={18} />} tone="blue" value={`${visits} / ${MAX_ACTIVE_VISITS}`} label="Visites en cours" />
-        <Stat icon={<Clock3 size={18} />} tone="sand" value={`${holds} / ${STUDENT_HOLDS_LIMIT}`} label="Options 24 h actives" />
-        <Stat icon={<FileText size={18} />} tone="teal" value={currentCase ? "1" : "0"} label="Dossier de location" />
-      </ul>
-
-      {quota && quota.free_left === 0 && quota.visit_fee_tnd > 0 && (
-        <p className="mh-notice tone-sand"><Gift size={16} aria-hidden="true" /><span>Tes 3 visites gratuites sont utilisées : chaque nouvelle visite coûte {quota.visit_fee_tnd} TND.</span></p>
-      )}
-      {suspendedUntil && (
-        <p className="mh-notice tone-sand"><ShieldAlert size={16} aria-hidden="true" /><span>Nouvelles options suspendues jusqu’à {formatDeadline(suspendedUntil, 0)}.</span></p>
-      )}
-
-      <section className="pf-card" aria-labelledby="pf-contact">
-        <h2 id="pf-contact" className="pf-card-title">Mes coordonnées</h2>
-        <dl className="pf-details">
-          <div><dt><Mail size={15} aria-hidden="true" />E-mail</dt><dd>{profile.email ?? "—"}{profile.is_email_verified && <BadgeCheck size={14} className="pf-ok" aria-label="vérifié" />}</dd></div>
-          <div><dt><Phone size={15} aria-hidden="true" />Téléphone</dt><dd>{profile.phone_number ? `${profile.phone_country_code} ${formatPhone(profile.phone_number)}` : "—"}{profile.is_phone_verified && <BadgeCheck size={14} className="pf-ok" aria-label="vérifié" />}</dd></div>
-          <div><dt><UserRound size={15} aria-hidden="true" />Contact préféré</dt><dd>{CHANNEL_LABELS[profile.preferred_channel]}</dd></div>
-          <div><dt><CalendarDays size={15} aria-hidden="true" />Membre depuis</dt><dd>{memberSince}</dd></div>
-        </dl>
-        <Link href="/profil/parametres" className="primary-button pf-settings-button"><Settings size={18} aria-hidden="true" />Paramètres du compte</Link>
-      </section>
-
-      <h2 className="mh-section-title">Mon compte</h2>
-      <div className="pf-rows">
-        <Row href="/profil/parametres" icon={<UserRound size={20} />} title="Informations personnelles" text="Nom, téléphone, faculté et mot de passe" />
-        <Row href="/profil/verification" icon={<ShieldCheck size={20} />} title="Vérification du profil" text={verified ? "Profil entièrement vérifié" : `${done} étape${done > 1 ? "s" : ""} validée${done > 1 ? "s" : ""} sur ${total}`} tone={verified ? "teal" : "sand"} />
-        <Row href="/portefeuille" icon={<WalletCards size={20} />} title="Mon portefeuille" text="Solde et code de parrainage" tone="teal" />
-        <Row href="/favoris" icon={<Heart size={20} />} title="Mes favoris" text="Les logements que tu as enregistrés" />
-        <Row href="/notifications" icon={<Bell size={20} />} title="Notifications" text="Visites, options, paiements et sécurité du compte" />
-      </div>
-
-      <h2 className="mh-section-title">Ma location</h2>
-      <div className="pf-rows">
-        <Row href="/mon-logement/visites" icon={<CalendarDays size={20} />} title="Mes visites" text={`${visits} en cours · ${quota ? `${quota.free_left} gratuite${quota.free_left > 1 ? "s" : ""} restante${quota.free_left > 1 ? "s" : ""}` : "3 visites gratuites"}`} />
-        <Row href="/mon-logement/options" icon={<Clock3 size={20} />} title="Mes options 24 h" text={`${holds} active${holds > 1 ? "s" : ""} sur ${STUDENT_HOLDS_LIMIT}`} />
-        <Row href="/mon-logement/dossier" icon={<FileText size={20} />} title="Mon dossier" text={currentCase ? currentCase.reference : "Aucun dossier en cours"} tone="teal" />
-      </div>
-
-      <button type="button" className="pf-logout" onClick={logout} disabled={leaving}>
-        {leaving ? <Loader2 className="spin-icon" size={18} aria-hidden="true" /> : <LogOut size={18} aria-hidden="true" />}
-        Se déconnecter
-      </button>
-    </>
+    <div className="profile-page profile-v2">
+      <MainHead title={t("Profil")} />
+      {content}
+    </div>
   );
 }

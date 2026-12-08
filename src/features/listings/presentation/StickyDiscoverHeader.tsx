@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/shared/i18n/client";
 import { SearchBar } from "./SearchBar";
 
-// P05B: once the hero search scrolls away, a compact header with the search bar takes over.
+// Accueil: once the hero search scrolls away, a compact header with the search field takes over.
 export function StickyDiscoverHeader({ sentinelId }: { sentinelId: string }) {
+  const t = useT();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -16,10 +18,9 @@ export function StickyDiscoverHeader({ sentinelId }: { sentinelId: string }) {
   }, [sentinelId]);
 
   return (
-    <div className={`discover-header ${visible ? "is-visible" : ""}`} aria-hidden={!visible} inert={!visible}>
-      <h2>Découvre ton prochain chez-toi</h2>
-      <p>Des logements pensés autour de ta vie étudiante.</p>
-      <SearchBar className="search-card compact" />
+    <div className={`dc-sticky ${visible ? "is-visible" : ""}`} aria-hidden={!visible} inert={!visible}>
+      <p className="dc-sticky-title">{t("Votre nouveau chapitre")}</p>
+      <SearchBar className="dc-search compact" />
     </div>
   );
 }

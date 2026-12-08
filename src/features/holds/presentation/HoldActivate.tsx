@@ -3,12 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Clock3, Loader2, UsersRound, UserRound } from "lucide-react";
-import { STUDENT_HOLDS_LIMIT, clockOffset, formatDeadline, getHoldOverview, placeHold, type HoldOverview } from "../application/holds";
+import { Clock3, Loader2, UserRound, UsersRound } from "lucide-react";
+import { useIntlLocale, useT } from "@/shared/i18n/client";
+import { dayTime } from "@/features/housing/application/visit-format";
+import { STUDENT_HOLDS_LIMIT, clockOffset, getHoldOverview, placeHold, type HoldOverview } from "../application/holds";
 import { SlotsFullDialog } from "./SlotsFullDialog";
 
-// P14 — consent checkbox and "Activer mon option 24 h".
+// Consent checkbox and « Activer l’option 24 h ».
 export function HoldActivate({ listingId }: { listingId: string }) {
+  const t = useT();
+  const locale = useIntlLocale();
   const router = useRouter();
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -40,21 +44,19 @@ export function HoldActivate({ listingId }: { listingId: string }) {
         return;
       }
       if (result.reason === "anonymous") {
-        setFeedback({ text: "Crée ton compte pour poser une option 24 h.", link: { href: "/auth", label: "Créer mon compte" } });
+        setFeedback({ text: t("Créez votre compte pour activer une option 24 h."), link: { href: "/auth", label: t("Créer mon compte") } });
       } else if (result.reason === "suspended") {
-        const overview = await getHoldOverview(listingId);
-        const offset = overview ? clockOffset(overview.now) : 0;
-        setFeedback({ text: `Tes nouvelles options sont suspendues jusqu’à ${result.until ? formatDeadline(result.until, offset) : "la fin de ta suspension"}.` });
+        setFeedback({ text: t("Vos nouvelles options sont suspendues jusqu’au {date}.", { date: result.until ? dayTime(result.until, locale) : "—" }) });
       } else if (result.reason === "student_limit") {
-        setFeedback({ text: `Tu as déjà ${myLimit} options actives. Confirme ou libère l’une d’elles avant d’en poser une nouvelle.`, link: { href: "/mon-logement/options", label: "Mes options" } });
+        setFeedback({ text: t("Vous avez déjà {n} options actives. Confirmez ou libérez l’une d’elles avant d’en activer une nouvelle.", { n: myLimit }), link: { href: "/mon-logement/options", label: t("Mes options") } });
       } else if (result.reason === "slots_full") {
-        const overview = await getHoldOverview(listingId);
-        setFull({ nextExpiry: overview?.next_expiry ?? null, offset: overview ? clockOffset(overview.now) : 0 });
+        const latest = await getHoldOverview(listingId);
+        setFull({ nextExpiry: latest?.next_expiry ?? null, offset: latest ? clockOffset(latest.now) : 0 });
       } else {
-        setFeedback({ text: result.message ?? "Impossible d’activer ton option. Réessaie dans un instant." });
+        setFeedback({ text: result.message ? t(result.message) : t("Impossible d’activer votre option. Réessayez dans un instant.") });
       }
     } catch {
-      setFeedback({ text: "Impossible de joindre le service. Vérifie ta connexion." });
+      setFeedback({ text: t("Impossible de joindre le service. Vérifiez votre connexion.") });
     } finally {
       setBusy(false);
     }
@@ -63,35 +65,34 @@ export function HoldActivate({ listingId }: { listingId: string }) {
   return (
     <>
       {overview && (
-        <ul className="hold-counters" aria-label="Options en cours">
+        <ul className="hz-counters" aria-label={t("Options en cours")}>
           <li className={houseCount >= slotsTotal ? "is-full" : undefined}>
-            <UsersRound size={18} aria-hidden="true" />
-            <span><strong>{houseCount} / {slotsTotal}</strong> options sur ce logement</span>
+            <UsersRound size={17} aria-hidden="true" />
+            <span>{t("{n} / {total} options sur ce logement", { n: houseCount, total: slotsTotal })}</span>
           </li>
           <li className={!alreadyMine && myCount >= myLimit ? "is-full" : undefined}>
-            <UserRound size={18} aria-hidden="true" />
-            <span><strong>{myCount} / {myLimit}</strong> de tes options actives</span>
+            <UserRound size={17} aria-hidden="true" />
+            <span>{t("{n} / {total} de vos options actives", { n: myCount, total: myLimit })}</span>
           </li>
         </ul>
       )}
 
-      <label className="hold-consent">
+      <label className="hz-consent">
         <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-        <span className="hold-consent-box" aria-hidden="true"><Check size={18} strokeWidth={3} /></span>
-        <span><strong>J’ai compris que cette option n’est pas exclusive</strong> et qu’elle doit être confirmée ou libérée à temps.</span>
+        <span><strong>{t("J’ai compris que l’option est non exclusive et que je dois agir avant H−3.")}</strong> {t("Cette confirmation est nécessaire pour activer le compteur.")}</span>
       </label>
 
       {feedback && (
-        <p role="alert" className="auth-feedback error hold-feedback">
+        <p role="alert" className="hz-error">
           {feedback.text} {feedback.link && <Link href={feedback.link.href}>{feedback.link.label}</Link>}
         </p>
       )}
 
-      <button type="button" className="primary-button hold-cta" onClick={activate} disabled={!accepted || busy}>
-        {busy ? <Loader2 className="spin-icon" size={20} aria-hidden="true" /> : <Clock3 size={20} aria-hidden="true" />}
-        Activer mon option 24 h
+      <button type="button" className="hz-action" onClick={activate} disabled={!accepted || busy}>
+        {busy ? <Loader2 className="spin-icon" size={18} aria-hidden="true" /> : <Clock3 size={18} aria-hidden="true" />}
+        {t("Activer l’option 24 h")}
       </button>
-      <p className="hold-footnote">Aucun paiement requis</p>
+      <p className="hz-footnote">{t("Gratuit · aucun paiement requis")}</p>
 
       {full && <SlotsFullDialog nextExpiry={full.nextExpiry} offsetMs={full.offset} onClose={() => setFull(null)} />}
     </>

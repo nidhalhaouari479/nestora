@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Info, ReceiptText, Zap } from "lucide-react";
+import { CalendarDays, Info, Loader2, ReceiptText, Zap } from "lucide-react";
+import { useT } from "@/shared/i18n/client";
 import { HoldListingCard } from "./HoldListingCard";
 import { HoldStatusGate } from "./HoldStatusGate";
 import { InstantBookingSheet } from "./InstantBookingSheet";
@@ -12,8 +13,9 @@ import { VisitRequestButton } from "@/features/visits/presentation/VisitRequestB
 import { useIdentityReady } from "@/features/verification/application/verification";
 import { IdentityGate } from "@/features/verification/presentation/IdentityGate";
 
-// P21 — Instant Booking or request a visit; P22A while the booking is saved.
+// « Confirmer le logement »: Instant Booking or a visit request; processing screen while the booking is saved.
 export function ConfirmChoice({ id }: { id: string }) {
+  const t = useT();
   const router = useRouter();
   const { state, refresh } = useHold(id);
   const [sheet, setSheet] = useState(false);
@@ -26,24 +28,22 @@ export function ConfirmChoice({ id }: { id: string }) {
 
   if (processing) {
     return (
-      <section className="processing-screen" aria-live="polite">
-        <span className="processing-logo" aria-hidden="true"><i /></span>
-        <h1>Nous enregistrons ton Instant Booking…</h1>
-        <p>Ta preuve de paiement et les informations du virement sont ajoutées à ton dossier sécurisé.</p>
-        <span className="processing-ring" aria-hidden="true"><b>1–2 s</b></span>
-        <div className="processing-card">
-          <span><ReceiptText size={22} aria-hidden="true" /></span>
-          <p><strong>Dossier transmis pour vérification</strong>Le statut apparaîtra dans Mon logement.</p>
-        </div>
+      <section className="hz-processing" aria-live="polite">
+        <Loader2 className="spin-icon" size={34} aria-hidden="true" />
+        <h1>{t("Nous enregistrons votre Instant Booking…")}</h1>
+        <p>{t("Votre preuve de paiement et les informations du virement sont ajoutées à votre dossier sécurisé.")}</p>
+        <p className="hz-warn blue"><ReceiptText size={18} aria-hidden="true" /><span><strong>{t("Dossier transmis pour vérification")}</strong>{t("Le statut apparaîtra dans Mon logement.")}</span></p>
       </section>
     );
   }
 
   if (hold.status !== "active") {
     return (
-      <div className="empty-state">
-        <p>Cette option n’est plus active.</p>
-        <Link href={`/options/${hold.id}`} className="secondary-button">Voir mon option</Link>
+      <div className="hz-body">
+        <section className="hz-empty">
+          <p>{t("Cette option n’est plus active.")}</p>
+          <Link href={`/options/${hold.id}`} className="hz-action">{t("Voir mon option")}</Link>
+        </section>
       </div>
     );
   }
@@ -54,33 +54,34 @@ export function ConfirmChoice({ id }: { id: string }) {
       <HoldListingCard title={listing.title} neighborhood={listing.neighborhood} city={listing.city}
         priceTnd={listing.sale_price_tnd ?? listing.price_tnd} walkMinutes={listing.walk_minutes}
         verified={listing.verified_onsite} photo={listing.photo} />
-
-      <div className="hold-intro">
-        <h1>Comment veux-tu avancer ?</h1>
-        <p>Ton option te donne le temps de choisir entre sécuriser le logement maintenant ou organiser une visite physique.</p>
-      </div>
-
-      <section className="choice-card">
-        <div>
-          <span className="choice-icon tone-coral"><Zap size={24} aria-hidden="true" /></span>
-          <p><strong>Instant Booking</strong>Verse un montant de sécurité, envoie la preuve et lance la validation de ton dossier.</p>
+      <div className="hz-body">
+        <p className="hz-warn blue"><Info size={18} aria-hidden="true" /><span>{t("Vous pouvez revenir sur ce choix depuis Mon logement tant que l’option reste active.")}</span></p>
+        <div className="hz-hold-intro inline">
+          <h1>{t("Choisissez une option pour continuer")}</h1>
+          <p>{t("Aucune action n’est lancée avant votre confirmation.")}</p>
         </div>
-        <button type="button" className="primary-button" disabled={identity === "checking"}
-          onClick={() => (identity === "missing" ? setNeedIdentity(true) : setSheet(true))}>Instant Booking</button>
-      </section>
-      {needIdentity && <IdentityGate action="booking" />}
 
-      <section className="choice-card">
-        <div>
-          <span className="choice-icon tone-teal"><CalendarDays size={24} aria-hidden="true" /></span>
-          <p><strong>Request a visit</strong>Choisis tes jours disponibles. Notre équipe confirmera ensuite le rendez-vous.</p>
+        <div className="hz-choice">
+          <section className="hz-choice-card">
+            <span aria-hidden="true"><Zap size={22} /></span>
+            <div>
+              <strong>{t("Réserver sans visite")}</strong>
+              <p>{t("Versez un montant de sécurité, transmettez la preuve et lancez la validation de votre dossier.")}</p>
+              <button type="button" className="hz-action" disabled={identity === "checking"}
+                onClick={() => (identity === "missing" ? setNeedIdentity(true) : setSheet(true))}>{t("Continuer avec Instant Booking")}</button>
+            </div>
+          </section>
+          {needIdentity && <IdentityGate action="booking" />}
+
+          <section className="hz-choice-card visit">
+            <span aria-hidden="true"><CalendarDays size={22} /></span>
+            <div>
+              <strong>{t("Visiter avant de décider")}</strong>
+              <p>{t("Choisissez trois créneaux distincts. Le rendez-vous doit ensuite être confirmé.")}</p>
+              <VisitRequestButton listingId={listing.id} slug={listing.slug} label="Choisir mes 3 disponibilités" />
+            </div>
+          </section>
         </div>
-        <VisitRequestButton listingId={listing.id} slug={listing.slug} label="Request a visit" />
-      </section>
-
-      <div className="hold-warning tone-blue">
-        <Info size={20} aria-hidden="true" />
-        <p>Tu peux revenir à cette décision à tout moment depuis Mon logement tant que ton option reste active.</p>
       </div>
 
       {sheet && (
