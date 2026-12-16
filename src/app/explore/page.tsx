@@ -55,7 +55,6 @@ export default async function HomePage() {
 
   // Available homes first; the backoffice order is kept otherwise.
   const listings = [...home.listings].sort((a, b) => Number(isUnavailable(a)) - Number(isUnavailable(b)));
-  const zones = [...new Set(listings.map((listing) => listing.neighborhood).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const discover = listings.slice(0, DISCOVER_COUNT);
   const more = listings.slice(DISCOVER_COUNT);
   const categories = CATEGORIES
@@ -68,7 +67,7 @@ export default async function HomePage() {
     <AppShell>
       <main className="dc-home">
         <StickyDiscoverHeader sentinelId="dc-home-search-sentinel" />
-        <HomeHeader universityName={chosen ? university.name : null} zones={zones} />
+        <HomeHeader universityName={chosen ? university.name : null} />
 
         <section className="dc-hero" aria-labelledby="dc-hero-title">
           <span className="dc-hero-photo" aria-hidden="true" />

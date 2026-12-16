@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useLocale, useT } from "@/shared/i18n/client";
 import { LOCALE_NAMES } from "@/shared/i18n/locale";
-import { CASE_LABELS, type MyCase } from "@/features/housing/application/my-housing";
+import { CASE_LABELS, caseDisplayStatus, type MyCase } from "@/features/housing/application/my-housing";
 import { signOut } from "../application/profile";
 import {
   activeCases, contactState, identityState, overallState, requiredDone, useProfileData,
@@ -166,7 +166,7 @@ function ActiveDossiers({ data }: { data: ProfileData }) {
                 : <span className="profile-dossier-ph" aria-hidden="true"><Layers size={20} /></span>}
               <span className="profile-dossier-copy">
                 <strong>{title}</strong>
-                <small><Clock3 size={12} aria-hidden="true" />{t(CASE_LABELS[item.status]?.label ?? item.status)}</small>
+                <small><Clock3 size={12} aria-hidden="true" />{t(CASE_LABELS[caseDisplayStatus(item)]?.label ?? item.status)}</small>
               </span>
               <ChevronRight size={15} aria-hidden="true" className="ad-flip" />
             </Link>
@@ -186,7 +186,7 @@ function LogoutSheet({ onClose }: { onClose: () => void }) {
   async function leave() {
     setBusy(true);
     await signOut();
-    router.replace("/auth");
+    router.replace("/welcome");
   }
   return (
     <Sheet title={t("Déconnexion")} onClose={onClose}>

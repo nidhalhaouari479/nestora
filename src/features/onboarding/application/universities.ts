@@ -2,12 +2,12 @@ import type { University } from "../domain/university";
 
 // Mirrors the rows inserted by supabase/migrations/202610130001_discovery_visits_staff_portal.sql.
 export const UNIVERSITIES: University[] = [
-  { id: "tunis-el-manar", name: "Université de Tunis El Manar", shortName: "Tunis El Manar", areas: ["El Manar", "Rommana", "Cité Olympique"], image: "/images/tunis.png", imagePosition: "70% 40%" },
-  { id: "manouba", name: "Université de Manouba", shortName: "Manouba", areas: ["Manouba", "Denden", "Bardo"], image: "/images/welcome.png", imagePosition: "50% 70%" },
-  { id: "ihec-carthage", name: "IHEC Carthage", shortName: "IHEC Carthage", areas: ["Carthage", "Le Kram", "Lac"], image: "/images/auth.png", imagePosition: "center 30%" },
-  { id: "isitcom", name: "ISITCom", shortName: "ISITCom", areas: ["Borj Cédria", "Technopole"], image: "/images/tunis.png", imagePosition: "15% 80%" },
-  { id: "carthage", name: "Université de Carthage", shortName: "Carthage", areas: ["Ariana", "Nabeul", "Bizerte"], image: "/images/welcome.png", imagePosition: "80% 20%" },
-  { id: "esprit", name: "ESPRIT", shortName: "ESPRIT", areas: ["Ariana", "El Ghazela", "Charguia"], image: "/images/auth.png", imagePosition: "20% 60%" },
+  { id: "tunis-el-manar", name: "Université de Tunis El Manar", shortName: "Tunis El Manar", areas: ["El Manar", "Rommana", "Cité Olympique"], image: "/images/tunis.jpg", imagePosition: "70% 40%" },
+  { id: "manouba", name: "Université de Manouba", shortName: "Manouba", areas: ["Manouba", "Denden", "Bardo"], image: "/images/welcome.jpg", imagePosition: "50% 70%" },
+  { id: "ihec-carthage", name: "IHEC Carthage", shortName: "IHEC Carthage", areas: ["Carthage", "Le Kram", "Lac"], image: "/images/auth.jpg", imagePosition: "center 30%" },
+  { id: "isitcom", name: "ISITCom", shortName: "ISITCom", areas: ["Borj Cédria", "Technopole"], image: "/images/tunis.jpg", imagePosition: "15% 80%" },
+  { id: "carthage", name: "Université de Carthage", shortName: "Carthage", areas: ["Ariana", "Nabeul", "Bizerte"], image: "/images/welcome.jpg", imagePosition: "80% 20%" },
+  { id: "esprit", name: "ESPRIT", shortName: "ESPRIT", areas: ["Ariana", "El Ghazela", "Charguia"], image: "/images/auth.jpg", imagePosition: "20% 60%" },
 ];
 
 export const DEFAULT_UNIVERSITY_ID = "tunis-el-manar";

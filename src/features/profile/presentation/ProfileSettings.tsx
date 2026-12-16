@@ -162,7 +162,7 @@ export function ProfileSettings() {
 
   if (profile === "loading") return <p className="housing-loading"><Loader2 className="spin-icon" size={20} aria-hidden="true" />Chargement…</p>;
   if (profile === "error") return <div className="empty-state"><p>Impossible de charger tes informations.</p></div>;
-  if (!profile) return <div className="empty-state"><p>Connecte-toi pour modifier ton compte.</p><Link href="/auth" className="secondary-button">Se connecter</Link></div>;
+  if (!profile) return <div className="empty-state"><p>Connecte-toi pour modifier ton compte.</p><Link href="/auth/login" className="secondary-button">Se connecter</Link></div>;
 
   return (
     <>

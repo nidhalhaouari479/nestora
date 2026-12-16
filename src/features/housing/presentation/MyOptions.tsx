@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Clock3, Hourglass, Layers, X } from "lucide-react";
+import { ChevronRight, Clock3, Hourglass, Layers } from "lucide-react";
 import { useRemaining } from "@/features/holds/application/holds";
-import { Dialog } from "@/features/holds/presentation/Dialog";
+import { HoldHistorySheet } from "@/features/holds/presentation/HoldView";
+import { HoldRulesSheet } from "@/features/holds/presentation/HoldRulesSheet";
 import { useIntlLocale, useT } from "@/shared/i18n/client";
 import type { MyHold } from "../application/my-housing";
 import { activeHolds, useMyHousing } from "../application/use-my-housing";
@@ -35,12 +36,13 @@ function ActiveCard({ hold }: { hold: MyHold }) {
   );
 }
 
-function HistoryCard({ hold }: { hold: MyHold }) {
+// Past option: opens its detail in a sheet over the list (no page change).
+function HistoryCard({ hold, onOpen }: { hold: MyHold; onOpen: () => void }) {
   const t = useT();
   const locale = useIntlLocale();
   const closed = hold.closed_at ?? (hold.status === "expired" ? hold.expires_at : hold.created_at);
   return (
-    <Link href={`/options/${hold.id}`} className="hz-option-card history">
+    <button type="button" className="hz-option-card history" aria-haspopup="dialog" onClick={onOpen}>
       <HzPhoto photo={hold.listing.photo} className="hz-option-photo" />
       <span className="hz-option-copy">
         <strong>{hold.listing.title}</strong>
@@ -49,7 +51,7 @@ function HistoryCard({ hold }: { hold: MyHold }) {
         <span className={`hz-badge${hold.status === "converted" ? "" : " neutral"}`}>{t(HISTORY_BADGES[hold.status])}</span>
       </span>
       <span className="hz-card-chev" aria-hidden="true"><ChevronRight size={16} /></span>
-    </Link>
+    </button>
   );
 }
 
@@ -67,26 +69,11 @@ function SoonSummary({ holds }: { holds: MyHold[] }) {
   );
 }
 
-function Rules({ onClose }: { onClose: () => void }) {
-  const t = useT();
-  return (
-    <Dialog title={t("Comprendre votre option")} variant="sheet" onClose={onClose}>
-      <button type="button" className="sheet-close" onClick={onClose} aria-label={t("Fermer")}><X size={20} aria-hidden="true" /></button>
-      <p className="dialog-text left">{t("Un temps de réflexion gratuit, pas une réservation exclusive.")}</p>
-      <ul className="hz-rules">
-        <li><strong>{t("24 h de validité.")}</strong> {t("Le logement reste dans votre parcours mais n’est pas bloqué exclusivement pour vous.")}</li>
-        <li><strong>{t("3 étudiants maximum")}</strong> {t("peuvent avoir une option sur le même logement. Le premier qui confirme obtient la priorité.")}</li>
-        <li><strong>{t("Décision avant H−3.")}</strong> {t("Confirmez ou libérez avant les trois dernières heures.")}</li>
-        <li><strong>{t("Expiration sans action :")}</strong> {t("suspension de 48 h pour l’activation de nouvelles options.")}</li>
-      </ul>
-      <button type="button" className="hz-action" onClick={onClose}>{t("J’ai compris")}</button>
-    </Dialog>
-  );
-}
-
 function OptionsList({ holds }: { holds: MyHold[] }) {
   const t = useT();
   const [tab, setTab] = useState<"active" | "history">("active");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const closeSheet = useCallback(() => setOpenId(null), []);
   const live = activeHolds(holds).sort((a, b) => a.expires_at.localeCompare(b.expires_at));
   const past = holds.filter((hold) => !live.includes(hold))
     .sort((a, b) => (b.closed_at ?? b.expires_at).localeCompare(a.closed_at ?? a.expires_at));
@@ -112,7 +99,7 @@ function OptionsList({ holds }: { holds: MyHold[] }) {
             </section>
           )
         ) : past.length ? (
-          <div className="hz-option-list">{past.map((hold) => <HistoryCard key={hold.id} hold={hold} />)}</div>
+          <div className="hz-option-list">{past.map((hold) => <HistoryCard key={hold.id} hold={hold} onOpen={() => setOpenId(hold.id)} />)}</div>
         ) : (
           <section className="hz-empty">
             <span className="hz-emblem" aria-hidden="true"><Clock3 size={26} /></span>
@@ -121,6 +108,7 @@ function OptionsList({ holds }: { holds: MyHold[] }) {
           </section>
         )}
       </div>
+      {openId && <HoldHistorySheet id={openId} onClose={closeSheet} />}
     </>
   );
 }
@@ -132,7 +120,7 @@ export function MyOptions() {
     <>
       <HzHeader title="Options 24 h" info={{ label: "Règles de l’option 24 h", onClick: () => setRules(true) }} />
       <HousingGate state={state} retry={retry}>{({ holds }) => <OptionsList holds={holds} />}</HousingGate>
-      {rules && <Rules onClose={() => setRules(false)} />}
+      {rules && <HoldRulesSheet onClose={() => setRules(false)} />}
     </>
   );
 }

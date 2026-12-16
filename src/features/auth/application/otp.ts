@@ -36,3 +36,25 @@ export async function verifyEmailOtp(email: string, token: string): Promise<OtpR
     return { ok: false, message: "Impossible de joindre le service. Vérifie ta connexion." };
   }
 }
+
+// « Mot de passe oublié » : asks the AlmaDwell server to email a reset code.
+export async function requestPasswordResetCode(email: string): Promise<OtpResult & { codeLength?: number }> {
+  try {
+    const response = await fetch("/api/auth/forgot-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+    const result = (await response.json()) as { ok: boolean; message?: string; codeLength?: number };
+    return result.ok ? { ok: true, codeLength: result.codeLength } : { ok: false, message: result.message ?? "Impossible d’envoyer le code." };
+  } catch {
+    return { ok: false, message: "Impossible de joindre le service. Vérifie ta connexion." };
+  }
+}
+
+// Checks the reset code; on success the student is signed in and can set a new password.
+export async function verifyRecoveryOtp(email: string, token: string): Promise<OtpResult> {
+  try {
+    const { data, error } = await getSupabaseBrowserClient().auth.verifyOtp({ email, token, type: "recovery" });
+    if (error || !data.session) return { ok: false, message: error ? errorMessage(error) : "Code incorrect. Réessaie." };
+    return { ok: true };
+  } catch {
+    return { ok: false, message: "Impossible de joindre le service. Vérifie ta connexion." };
+  }
+}

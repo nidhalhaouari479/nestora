@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Check, WalletCards } from "lucide-react";
-import { CASE_LABELS, formatDateTime, type MyCase, type MyPayment } from "../application/my-housing";
+import { CASE_LABELS, caseDisplayStatus, formatDateTime, type MyCase, type MyPayment } from "../application/my-housing";
 import { activeCase, useMyHousing } from "../application/use-my-housing";
 import { HousingGate, Notice, Thumb, Timeline, type Step } from "./HousingParts";
 import { useIntlLocale, useT } from "@/shared/i18n/client";
@@ -42,7 +42,7 @@ function CaseDetail({ item }: { item: MyCase }) {
   const verified = payments.filter((p) => p.status === "reconciled").reduce((sum, p) => sum + p.amount_tnd, 0);
   const submitted = payments.filter((p) => p.status === "submitted").reduce((sum, p) => sum + p.amount_tnd, 0);
   const latest = payments[payments.length - 1];
-  const label = t(CASE_LABELS[item.status].label);
+  const label = t(CASE_LABELS[caseDisplayStatus(item)].label);
 
   return (
     <>

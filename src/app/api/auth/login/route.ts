@@ -48,5 +48,12 @@ export async function POST(request: Request) {
     return fail(401, INVALID);
   }
 
+  // Staff and client (landlord) accounts have no student profile: they use the backoffice / client portal.
+  const accountType = data.user.app_metadata?.account_type;
+  if (accountType === "staff" || accountType === "landlord") {
+    await supabase.auth.signOut().catch(() => undefined);
+    return fail(403, "Ce compte n’est pas un compte étudiant. Connecte-toi avec ton compte étudiant.");
+  }
+
   return NextResponse.json({ ok: true, session: { access_token: data.session.access_token, refresh_token: data.session.refresh_token } });
 }

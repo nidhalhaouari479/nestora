@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock3, Loader2, UserRound, UsersRound } from "lucide-react";
+import { Check, Loader2, UserRound, UsersRound } from "lucide-react";
 import { useIntlLocale, useT } from "@/shared/i18n/client";
 import { dayTime } from "@/features/housing/application/visit-format";
 import { STUDENT_HOLDS_LIMIT, clockOffset, getHoldOverview, placeHold, type HoldOverview } from "../application/holds";
 import { SlotsFullDialog } from "./SlotsFullDialog";
+import { StudentLimitDialog } from "./StudentLimitDialog";
+import { useIdentityReady } from "@/features/verification/application/verification";
+import { IdentityGate } from "@/features/verification/presentation/IdentityGate";
 
 // Consent checkbox and « Activer l’option 24 h ».
 export function HoldActivate({ listingId }: { listingId: string }) {
@@ -18,7 +21,11 @@ export function HoldActivate({ listingId }: { listingId: string }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; link?: { href: string; label: string } } | null>(null);
   const [full, setFull] = useState<{ nextExpiry: string | null; offset: number } | null>(null);
+  const [limitReached, setLimitReached] = useState(false);
   const [overview, setOverview] = useState<HoldOverview | null>(null);
+  // Identity document sent (pending or verified) is required, as for a visit (checked again by the database).
+  const identity = useIdentityReady();
+  const [identityRefused, setIdentityRefused] = useState(false);
 
   // Live counters: options already on this house (3 max) and this student's options (2 max).
   useEffect(() => {
@@ -43,12 +50,14 @@ export function HoldActivate({ listingId }: { listingId: string }) {
         router.push(`/options/${result.id}`);
         return;
       }
-      if (result.reason === "anonymous") {
+      if (result.reason === "identity") {
+        setIdentityRefused(true);
+      } else if (result.reason === "anonymous") {
         setFeedback({ text: t("Créez votre compte pour activer une option 24 h."), link: { href: "/auth", label: t("Créer mon compte") } });
       } else if (result.reason === "suspended") {
         setFeedback({ text: t("Vos nouvelles options sont suspendues jusqu’au {date}.", { date: result.until ? dayTime(result.until, locale) : "—" }) });
       } else if (result.reason === "student_limit") {
-        setFeedback({ text: t("Vous avez déjà {n} options actives. Confirmez ou libérez l’une d’elles avant d’en activer une nouvelle.", { n: myLimit }), link: { href: "/mon-logement/options", label: t("Mes options") } });
+        setLimitReached(true);
       } else if (result.reason === "slots_full") {
         const latest = await getHoldOverview(listingId);
         setFull({ nextExpiry: latest?.next_expiry ?? null, offset: latest ? clockOffset(latest.now) : 0 });
@@ -61,6 +70,8 @@ export function HoldActivate({ listingId }: { listingId: string }) {
       setBusy(false);
     }
   }
+
+  if (identityRefused || (identity === "missing" && !listingId.startsWith("demo-"))) return <IdentityGate action="hold" />;
 
   return (
     <>
@@ -79,7 +90,8 @@ export function HoldActivate({ listingId }: { listingId: string }) {
 
       <label className="hz-consent">
         <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-        <span><strong>{t("J’ai compris que l’option est non exclusive et que je dois agir avant H−3.")}</strong> {t("Cette confirmation est nécessaire pour activer le compteur.")}</span>
+        <span className="hz-consent-box" aria-hidden="true"><Check size={15} strokeWidth={3} /></span>
+        <span className="hz-consent-copy"><strong>{t("J’ai compris que l’option est non exclusive et que je dois agir avant H−3.")}</strong> <small>{t("Cette confirmation est nécessaire pour activer le compteur.")}</small></span>
       </label>
 
       {feedback && (
@@ -88,12 +100,15 @@ export function HoldActivate({ listingId }: { listingId: string }) {
         </p>
       )}
 
-      <button type="button" className="hz-action" onClick={activate} disabled={!accepted || busy}>
-        {busy ? <Loader2 className="spin-icon" size={18} aria-hidden="true" /> : <Clock3 size={18} aria-hidden="true" />}
-        {t("Activer l’option 24 h")}
-      </button>
-      <p className="hz-footnote">{t("Gratuit · aucun paiement requis")}</p>
+      <div className="hz-hold-sticky">
+        <button type="button" className="hz-action" onClick={activate} disabled={!accepted || busy || identity === "checking"}>
+          {busy && <Loader2 className="spin-icon" size={18} aria-hidden="true" />}
+          {t("Activer l’option 24 h")}
+        </button>
+        <p className="hz-footnote">{t("Gratuit · aucun paiement requis")}</p>
+      </div>
 
+      {limitReached && <StudentLimitDialog limit={myLimit} onClose={() => setLimitReached(false)} />}
       {full && <SlotsFullDialog nextExpiry={full.nextExpiry} offsetMs={full.offset} onClose={() => setFull(null)} />}
     </>
   );

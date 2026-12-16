@@ -18,14 +18,14 @@ export function SlotActivity({ activity, date, slot }: Props) {
   const after = hour === null ? null : sum(day.filter(([h]) => Number(h) > hour && Number(h) <= hour + 3));
 
   return (
-    <section aria-labelledby="hz-activity-title" aria-live="polite">
-      <h3 id="hz-activity-title" className="hz-day-label">{t("Activité autour de ce créneau")}</h3>
-      <div className="hz-activity">
+    <section className="vr-activity" aria-labelledby="vr-activity-title" aria-live="polite">
+      <h4 id="vr-activity-title">{t("Activité autour de ce créneau")}</h4>
+      <p className="vr-activity-note">{t("Demandes confirmées et en attente pour ce logement. Ces compteurs n’affectent pas la disponibilité.")}</p>
+      <div className="vr-activity-grid">
         {[{ label: "Visites dans les 3 h avant", value: before }, { label: "Visites dans les 3 h après", value: after }].map(({ label, value }) => (
           <div key={label}><strong>{value === null ? "—" : value}</strong>{t(value === null ? "Choisissez un créneau." : label)}</div>
         ))}
       </div>
-      <p className="hz-activity-note">{t("Demandes confirmées et en attente pour ce logement. Ces compteurs n’affectent pas la disponibilité.")}</p>
     </section>
   );
 }

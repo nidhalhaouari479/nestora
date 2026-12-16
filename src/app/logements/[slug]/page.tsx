@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Camera, Check, IdCard, Info, Map as MapIcon, MapPin } from "lucide-react";
+import { Check, Info, Map as MapIcon, MapPin } from "lucide-react";
 import { AppShell } from "@/shared/presentation/components/AppShell";
 import { getLocale, getT } from "@/shared/i18n/server";
 import { INTL_LOCALE } from "@/shared/i18n/locale";
-import { getListingBySlug } from "@/features/listings/infrastructure/listings-repository";
+import { getListingBySlug, getTrustFeatures } from "@/features/listings/infrastructure/listings-repository";
 import { getSelectedUniversityFromCookie } from "@/features/onboarding/application/selected-university";
 import {
-  GENDER_LABELS, availableMonthIndex, currentPrice, featuresOf, formatAmount, isAvailableNow, isUnavailable, mapsUrl, monthName, typeLabel,
+  GENDER_LABELS, availableMonthIndex, featuresOf, isAvailableNow, isUnavailable, mapsUrl, monthName, typeLabel,
 } from "@/features/listings/application/listing-format";
 import { FeatureIcon } from "@/features/listings/presentation/FeatureIcon";
 import { ListingGallery } from "@/features/listings/presentation/ListingGallery";
 import { ListingActionBar } from "@/features/listings/presentation/ListingActionBar";
 import { FavoriteToast } from "@/features/listings/presentation/FavoriteToast";
 import { PdSectionNav } from "@/features/listings/presentation/PdSectionNav";
+import { ListingRentPrice, PartnerFacultyNote } from "@/features/listings/presentation/PartnerPrice";
 
 export async function generateMetadata({ params }: PageProps<"/logements/[slug]">): Promise<Metadata> {
   const [listing, t] = await Promise.all([getListingBySlug((await params).slug), getT()]);
@@ -30,8 +31,8 @@ function PdSection({ id, title, children }: { id: string; title: string; childre
 }
 
 export default async function ListingPage({ params }: PageProps<"/logements/[slug]">) {
-  const [listing, t, locale, university] = await Promise.all([
-    getListingBySlug((await params).slug), getT(), getLocale(), getSelectedUniversityFromCookie(),
+  const [listing, t, locale, university, trustFeatures] = await Promise.all([
+    getListingBySlug((await params).slug), getT(), getLocale(), getSelectedUniversityFromCookie(), getTrustFeatures(),
   ]);
   if (!listing) notFound();
   const intl = INTL_LOCALE[locale];
@@ -52,12 +53,23 @@ export default async function ListingPage({ params }: PageProps<"/logements/[slu
     [t("Dépôt de garantie"), condition("deposit") ? t(condition("deposit")!) : pending],
   ];
 
-  const trust = [
-    { ok: listing.verifiedOnsite, icon: Check, title: t("Visité sur place"), text: t("Inspection enregistrée") },
-    { ok: listing.addressVerified, icon: MapPin, title: t("Adresse vérifiée"), text: t("Localisation contrôlée") },
-    { ok: listing.photosVerified, icon: Camera, title: t("Photos vérifiées"), text: t("Images du logement") },
-    { ok: listing.landlordVerified, icon: IdCard, title: t("Bailleur vérifié"), text: t("Identité ou autorisation") },
-  ];
+  // « Confiance » list from the backoffice: ticked items are confirmed, the others « À confirmer ».
+  // The 4 original items keep their boolean column (demo data, migration not applied yet) and their default text.
+  const legacyTrust: Record<string, { ok: boolean; text: string }> = {
+    verified_onsite: { ok: listing.verifiedOnsite, text: "Inspection enregistrée" },
+    address_verified: { ok: listing.addressVerified, text: "Localisation contrôlée" },
+    photos_verified: { ok: listing.photosVerified, text: "Images du logement" },
+    landlord_verified: { ok: listing.landlordVerified, text: "Identité ou autorisation" },
+  };
+  const trust = trustFeatures.map((item) => {
+    const ticked = listing.features.find((feature) => feature.kind === "trust" && feature.code === item.code);
+    const legacy = legacyTrust[item.code];
+    return {
+      code: item.code, icon: item.icon, title: t(item.name),
+      ok: Boolean(ticked) || Boolean(legacy?.ok),
+      text: ticked?.value ? t(ticked.value) : legacy ? t(legacy.text) : "",
+    };
+  });
 
   const nearby = featuresOf(listing, "nearby");
   const amenities = featuresOf(listing, "equipment");
@@ -86,7 +98,7 @@ export default async function ListingPage({ params }: PageProps<"/logements/[slu
   return (
     <AppShell>
       <main className="dc-pd">
-        <ListingGallery listingId={listing.id} title={listing.title} photos={listing.photos} />
+        <ListingGallery listingId={listing.id} title={listing.title} photos={listing.photos} videoUrl={listing.videoUrl ?? null} />
 
         <article className="dc-pd-main">
           <div className="dc-pd-state">
@@ -106,14 +118,7 @@ export default async function ListingPage({ params }: PageProps<"/logements/[slu
             <div className="dc-pd-cost-top">
               <div>
                 <p className="dc-pd-cost-label" id="dc-pd-cost-label">{t("Loyer mensuel")}</p>
-                <p className="dc-pd-cost-main" dir="ltr">
-                  {formatAmount(currentPrice(listing), intl)} <span>TND / {t("mois")}</span>
-                </p>
-                {listing.salePriceTnd !== null && (
-                  <s className="dc-pd-cost-old" aria-label={t("Au lieu de {prix}", { prix: `${formatAmount(listing.priceTnd, intl)} TND` })}>
-                    {formatAmount(listing.priceTnd, intl)} TND
-                  </s>
-                )}
+                <ListingRentPrice listing={{ id: listing.id, priceTnd: listing.priceTnd, salePriceTnd: listing.salePriceTnd }} />
               </div>
               <span className={`dc-pd-availability${unavailable ? " unavailable" : ""}`}>{availability}</span>
             </div>
@@ -121,13 +126,10 @@ export default async function ListingPage({ params }: PageProps<"/logements/[slu
             <dl className="dc-pd-cost-rows">
               {costs.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
             </dl>
-            {university.partner && (
-              <p className="dc-pd-partner">
-                ★ {t("Faculté partenaire · −{pct} % sur votre loyer pendant {months} mois, une fois votre faculté vérifiée.", {
-                  pct: university.partner.discountPct, months: university.partner.discountMonths,
-                })}
-              </p>
-            )}
+            <PartnerFacultyNote listing={{ id: listing.id, priceTnd: listing.priceTnd, salePriceTnd: listing.salePriceTnd }}
+              fallback={university.partner ? t("Faculté partenaire · −{pct} % sur votre loyer pendant {months} mois, une fois votre faculté vérifiée.", {
+                pct: university.partner.discountPct, months: university.partner.discountMonths,
+              }) : null} />
             <p className="dc-pd-note">{t("Les montants complémentaires sont affichés séparément. Les frais non renseignés restent à confirmer.")}</p>
             <details className="dc-pd-cost-more">
               <summary>
@@ -149,10 +151,10 @@ export default async function ListingPage({ params }: PageProps<"/logements/[slu
             </div>
             <p className="dc-pd-trust-copy">{t("Une évaluation fondée sur la vérification, l’état du logement, l’accès au campus, le rapport qualité-prix et l’adéquation à la vie étudiante.")}</p>
             <ul className="dc-pd-trust-list">
-              {trust.map(({ ok, icon: Icon, title, text }) => (
-                <li key={title} className={ok ? undefined : "pending"}>
-                  <span className="dc-pd-trust-icon"><Icon size={14} strokeWidth={2.4} aria-hidden="true" /></span>
-                  <span><strong>{title}</strong><small>{ok ? text : pending}</small></span>
+              {trust.map(({ code, ok, icon, title, text }) => (
+                <li key={code} className={ok ? undefined : "pending"}>
+                  <span className="dc-pd-trust-icon"><FeatureIcon name={icon} size={14} /></span>
+                  <span><strong>{title}</strong>{(ok ? text : pending) && <small>{ok ? text : pending}</small>}</span>
                 </li>
               ))}
             </ul>

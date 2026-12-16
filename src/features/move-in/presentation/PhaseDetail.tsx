@@ -81,14 +81,17 @@ function DepositPhase({ ctx }: { ctx: Ctx }) {
       <Hero ctx={ctx} {...(rejected ? { title: "Votre paiement n’a pas pu être vérifié.", copy: "Contactez AlmaDwell pour régulariser votre réservation.", tone: "correction" } : {})} />
       <ActionNow ctx={ctx} />
       {amount > 0 && (
-        <section className="mv-amount-card">
+        <section className="mv-amount-card warm centered">
           <span className="mv-amount-kicker">{t("Montant de réservation")}</span>
-          <div className="mv-amount-value">{formatAmount(amount, locale)}</div>
+          <div className="mv-amount-value" dir="ltr">{new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(amount)}<small>TND</small></div>
           {pct !== null && <p>{t("{pct} % du loyer mensuel de {rent}", { pct, rent: formatAmount(journey.rent, locale) })}</p>}
         </section>
       )}
       <section className="mv-card">
-        <h3>{t("Paiement de réservation")}</h3>
+        <div className="mv-card-head">
+          <h3>{t("Paiement de réservation")}</h3>
+          <span className="mv-card-icon" aria-hidden="true"><MoveIcon name="receipt" /></span>
+        </div>
         <p>{t(done ? "La réception du paiement est validée." : rejected ? "Le justificatif transmis n’a pas pu être rapproché d’un paiement reçu." : "Le justificatif de virement a été transmis pour vérification.")}</p>
         {payment && <p className="mv-card-meta">{t("Référence : {ref}", { ref: payment.reference })}</p>}
       </section>

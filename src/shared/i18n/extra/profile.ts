@@ -302,4 +302,5 @@ export const PAIRS: [string, string, string][] = [
   ["Délai de paiement refusé", "Payment extension declined", "تم رفض مهلة الدفع"],
   ["Compte", "Account", "الحساب"],
   ["AlmaDwell", "AlmaDwell", "AlmaDwell"],
+  ["Pour activer une option 24 h, ajoutez le numéro et la photo de votre carte d’identité (recto et verso) ou de votre passeport. Vous pouvez continuer dès l’envoi : l’équipe AlmaDwell valide ensuite votre document.", "To activate a 24-hour hold, add the number and a photo of your ID card (front and back) or your passport. You can continue as soon as it is sent: the AlmaDwell team then reviews your document.", "لتفعيل خيار 24 ساعة، أضف رقم وصورة بطاقة هويتك (الوجهين) أو جواز سفرك. يمكنك المتابعة فور الإرسال: يتحقق فريق AlmaDwell من وثيقتك بعد ذلك."],
 ];

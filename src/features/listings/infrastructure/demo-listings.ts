@@ -143,7 +143,7 @@ export const DEMO_LISTINGS: Listing[] = [
     availableFrom: today,
     confidenceScore: 88,
     features: features(["furnished", "wifi", "ac", "heating", "residence", "desk"], ["foyer"]),
-    photos: [{ url: "/images/welcome.png", alt: "Étudiantes devant le foyer", position: "center 70%" }],
+    photos: [{ url: "/images/welcome.jpg", alt: "Étudiantes devant le foyer", position: "center 70%" }],
   },
   {
     ...base,

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, House, Share2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, House, Play, Share2, X } from "lucide-react";
 import { useT } from "@/shared/i18n/client";
 import type { ListingPhoto } from "../domain/listing";
 import { FavoriteButton } from "./FavoriteButton";
@@ -11,15 +12,18 @@ type Props = {
   listingId: string;
   title: string;
   photos: ListingPhoto[];
+  videoUrl?: string | null;
 };
 
-// Détail du logement — swipeable photos, dots, "1 / 5" counter and a full-screen viewer.
-export function ListingGallery({ listingId, title, photos }: Props) {
+// Détail du logement — swipeable photos, dots, "1 / 5" counter, a full-screen viewer and, when the house
+// has one, a « Vidéo » button that plays the presentation video full screen.
+export function ListingGallery({ listingId, title, photos, videoUrl = null }: Props) {
   const t = useT();
   const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState(false);
+  const [video, setVideo] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
 
   function handleScroll() {
@@ -79,6 +83,11 @@ export function ListingGallery({ listingId, title, photos }: Props) {
             ))}
           </div>
         )}
+        {videoUrl && (
+          <button type="button" className="dc-pd-video-button" onClick={() => setVideo(true)} aria-label={t("Voir la vidéo du logement")}>
+            <span aria-hidden="true"><Play size={13} fill="currentColor" /></span>{t("Vidéo")}
+          </button>
+        )}
         {photos.length > 0 && (
           <button type="button" className="dc-pd-counter" onClick={() => setViewer(true)} aria-label={t("Ouvrir la galerie")}>
             {index + 1} / {photos.length}
@@ -95,8 +104,14 @@ export function ListingGallery({ listingId, title, photos }: Props) {
       </nav>
       {shareNote && <span className="dc-pd-share-note" role="status">{shareNote}</span>}
 
-      {viewer && photos.length > 0 && (
-        <PhotoViewer photos={photos} title={title} index={index} onChange={goTo} onClose={() => setViewer(false)} />
+      {/* Portal: inside the header the fixed viewer stayed under the page content (header stacking context). */}
+      {viewer && photos.length > 0 && createPortal(
+        <PhotoViewer photos={photos} title={title} index={index} onChange={goTo} onClose={() => setViewer(false)} />,
+        document.body,
+      )}
+      {video && videoUrl && createPortal(
+        <VideoViewer url={videoUrl} poster={photos[0]?.url} onClose={() => setVideo(false)} />,
+        document.body,
       )}
     </header>
   );
@@ -159,6 +174,44 @@ function PhotoViewer({ photos, title, index, onChange, onClose }: {
         <button type="button" onClick={() => onChange(index - 1)} disabled={index === 0} aria-label={t("Photo précédente")}><ArrowLeft className="dc-flip" size={20} aria-hidden="true" /></button>
         <strong aria-live="polite">{index + 1} / {photos.length}</strong>
         <button type="button" onClick={() => onChange(index + 1)} disabled={index === photos.length - 1} aria-label={t("Photo suivante")}><ArrowRight className="dc-flip" size={20} aria-hidden="true" /></button>
+      </div>
+    </div>
+  );
+}
+
+// Full-screen player of the presentation video (native controls, plays inline on iOS).
+function VideoViewer({ url, poster, onClose }: { url: string; poster?: string; onClose: () => void }) {
+  const t = useT();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  const latestClose = useRef(onClose);
+  useEffect(() => { latestClose.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") latestClose.current();
+    }
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
+  return (
+    <div className="dc-viewer dc-video-viewer" role="dialog" aria-modal="true" aria-label={t("Vidéo du logement")}>
+      <div className="dc-viewer-head">
+        <strong>{t("Vidéo du logement")}</strong>
+        <button ref={closeRef} type="button" className="dc-pd-circle" onClick={onClose} aria-label={t("Fermer")}><X size={20} aria-hidden="true" /></button>
+      </div>
+      <div className="dc-video-stage">
+        {failed
+          ? <p className="dc-video-error">{t("Cette vidéo ne peut pas être lue sur votre appareil pour le moment.")}</p>
+          : <video src={url} poster={poster} controls autoPlay playsInline preload="metadata" onError={() => setFailed(true)} />}
       </div>
     </div>
   );

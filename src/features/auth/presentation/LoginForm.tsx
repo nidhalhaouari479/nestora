@@ -4,8 +4,6 @@ import { type FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, UserRound } from "lucide-react";
-import { env } from "@/shared/config/env";
-import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
 import { logIn } from "../application/auth-api";
 import { isEmailIdentifier, isValidEmail, normalizeEmail } from "../application/credentials";
 import { saveOnboardingProfile } from "../application/onboarding-storage";
@@ -24,7 +22,6 @@ export function LoginForm() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -48,19 +45,11 @@ export function LoginForm() {
     router.refresh();
   }
 
-  async function handleForgotPassword() {
+  // « Mot de passe oublié » : code by email on /auth/reset (the email is prefilled when one was typed).
+  function handleForgotPassword() {
     const email = normalizeEmail(identifier);
-    if (!isEmailIdentifier(identifier) || !isValidEmail(email)) {
-      setFeedback({ tone: "error", message: t("Entre ton email (pas ton téléphone) pour recevoir le lien de réinitialisation.") });
-      return;
-    }
-    setFeedback(null);
-    setIsResetting(true);
-    const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email, { redirectTo: `${env.appUrl}/auth/reset` });
-    setIsResetting(false);
-    setFeedback(error
-      ? { tone: "error", message: t("Impossible d’envoyer le lien. Vérifie l’email et réessaie.") }
-      : { tone: "success", message: t("Si un compte existe, un lien de réinitialisation vient d’être envoyé.") });
+    const prefill = isEmailIdentifier(identifier) && isValidEmail(email) ? `?email=${encodeURIComponent(email)}` : "";
+    router.push(`/auth/reset${prefill}`);
   }
 
   return (
@@ -95,8 +84,8 @@ export function LoginForm() {
         <PasswordField label={t("Mot de passe")} name="password" autoComplete="current-password" placeholder={t("Ton mot de passe")}
           value={password} onChange={(value) => { setPassword(value); setFeedback(null); }} />
 
-        <button className="forgot-password" disabled={isResetting} onClick={handleForgotPassword} type="button">
-          {isResetting ? t("Envoi en cours…") : t("Mot de passe oublié ?")}
+        <button className="forgot-password" onClick={handleForgotPassword} type="button">
+          {t("Mot de passe oublié ?")}
         </button>
 
         {feedback && <p role={feedback.tone === "error" ? "alert" : "status"} className={`auth-feedback ${feedback.tone}`}>{feedback.message}</p>}

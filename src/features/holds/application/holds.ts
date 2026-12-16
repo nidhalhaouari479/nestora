@@ -56,7 +56,7 @@ export type HoldOverview = {
   suspended_until: string | null;
 };
 
-export const STUDENT_HOLDS_LIMIT = 2;
+export const STUDENT_HOLDS_LIMIT = 3;
 
 // Server time minus device time: countdowns stay right even when the device clock is wrong.
 export function clockOffset(serverNow: string) {
@@ -117,13 +117,14 @@ export async function getHoldOverview(listingId: string) {
 
 export type PlaceHoldResult =
   | { ok: true; id: string }
-  | { ok: false; reason: "anonymous" | "slots_full" | "student_limit" | "unavailable" | "error"; message?: string }
+  | { ok: false; reason: "anonymous" | "identity" | "slots_full" | "student_limit" | "unavailable" | "error"; message?: string }
   | { ok: false; reason: "suspended"; until: string };
 
 export async function placeHold(listingId: string): Promise<PlaceHoldResult> {
   if (!(await hasSession())) return { ok: false, reason: "anonymous" };
   const { data, error } = await getSupabaseBrowserClient().rpc("student_place_hold", { p_listing: listingId } as never);
   if (!error) return { ok: true, id: data as string };
+  if (error.message === "identity_required") return { ok: false, reason: "identity" };
   if (error.message === "suspended") return { ok: false, reason: "suspended", until: error.details ?? "" };
   if (error.message === "slots_full") return { ok: false, reason: "slots_full" };
   if (error.message === "student_limit") return { ok: false, reason: "student_limit" };

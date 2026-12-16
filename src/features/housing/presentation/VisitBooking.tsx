@@ -27,8 +27,9 @@ function PayProperty({ visit }: { visit: MyVisit }) {
   );
 }
 
-// Reservation payment form: payer name, paid amount (≥ 30 % of the rent), transfer receipt, name check.
-function PaymentSheet({ visit, deposit, onClose }: { visit: MyVisit; deposit: number; onClose: () => void }) {
+// Reservation payment, shown directly on the page (same steps as Instant Booking): amount, company RIB,
+// payer name, paid amount (≥ 30 % of the rent), transfer receipt, name check.
+function PaymentPanel({ visit, deposit }: { visit: MyVisit; deposit: number }) {
   const t = useT();
   const locale = useIntlLocale();
   const router = useRouter();
@@ -84,15 +85,11 @@ function PaymentSheet({ visit, deposit, onClose }: { visit: MyVisit; deposit: nu
   }
 
   return (
-    <Dialog title={t("Paiement de réservation")} variant="sheet" onClose={busy ? () => undefined : onClose}>
-      <button type="button" className="sheet-close" onClick={onClose} disabled={busy} aria-label={t("Fermer")}><X size={20} aria-hidden="true" /></button>
-      <div className="hz-pay">
+    <section className="hz-pay hz-pay-inline" aria-labelledby="hz-pay-title">
         <div className="hz-pay-intro">
-          <span className="hz-pay-tag"><Check size={13} aria-hidden="true" />{t("Visite effectuée")}</span>
-          <h3>{t("Finaliser votre demande")}</h3>
+          <h2 id="hz-pay-title">{t("Paiement de réservation")}</h2>
           <p>{t("Retrouvez les modalités de virement et transmettez votre justificatif.")}</p>
         </div>
-        <PayProperty visit={visit} />
         <div className="hz-pay-amount">
           <span className="hz-pay-overline">{t("Montant de la réservation")}</span>
           <div className="hz-pay-amount-top">
@@ -158,11 +155,10 @@ function PaymentSheet({ visit, deposit, onClose }: { visit: MyVisit; deposit: nu
             </p>
           )}
           <button type="submit" className="hz-action" disabled={busy}>
-            {busy && <Loader2 className="spin-icon" size={17} aria-hidden="true" />}{t("Envoyer pour vérification")}<ArrowRight size={17} aria-hidden="true" />
+            {busy && <Loader2 className="spin-icon" size={17} aria-hidden="true" />}{t("Confirmer ma réservation")}<ArrowRight size={17} aria-hidden="true" />
           </button>
         </form>
-      </div>
-    </Dialog>
+    </section>
   );
 }
 
@@ -170,7 +166,6 @@ function PaymentSheet({ visit, deposit, onClose }: { visit: MyVisit; deposit: nu
 function BookingPage({ visit }: { visit: MyVisit }) {
   const t = useT();
   const locale = useIntlLocale();
-  const [paying, setPaying] = useState(false);
   const deposit = bookingDeposit(visit);
   const when = visitDisplayTime(visit);
 
@@ -215,6 +210,7 @@ function BookingPage({ visit }: { visit: MyVisit }) {
           </div>
           <div className="hz-booking-property-foot"><CalendarDays size={16} aria-hidden="true" /><span>{t("Visite effectuée le {date} · {time}", { date: shortDay(when, locale), time: visit.slot_start })}</span></div>
         </section>
+        {/* The student decided after the visit: « Confirmer » led here, the payment is made on this page. */}
         <section className="hz-booking-journey" aria-labelledby="hz-steps-title">
           <h2 id="hz-steps-title">{t("Les prochaines étapes")}</h2>
           <div className="hz-booking-steps">
@@ -223,14 +219,11 @@ function BookingPage({ visit }: { visit: MyVisit }) {
             <div className="hz-booking-step"><span className="hz-booking-step-icon" aria-hidden="true"><House size={19} /></span><div><strong>{t("3. Emménagement")}</strong><small>{t("Votre dossier après validation.")}</small></div></div>
           </div>
         </section>
-        <p className="hz-booking-notice"><Info size={16} aria-hidden="true" /><span>{t("La réservation reste soumise à la disponibilité du logement et à sa validation.")}</span></p>
-        {!deposit && <p className="hz-booking-notice"><Info size={16} aria-hidden="true" /><span>{t("La réservation en ligne sera bientôt disponible. Contactez notre équipe.")}</span></p>}
-      </div>
-      <div className="hz-booking-footer">
-        <button type="button" className="hz-action" onClick={() => setPaying(true)} disabled={!deposit}>{t("Confirmer ma réservation")}<ArrowRight size={17} aria-hidden="true" /></button>
+        {deposit
+          ? <PaymentPanel visit={visit} deposit={deposit} />
+          : <p className="hz-booking-notice"><Info size={16} aria-hidden="true" /><span>{t("La réservation en ligne sera bientôt disponible. Contactez notre équipe.")}</span></p>}
         <Link href="/mon-logement/visites?tab=historique" className="hz-booking-back">{t("Retour à mes visites")}</Link>
       </div>
-      {paying && deposit && <PaymentSheet visit={visit} deposit={deposit} onClose={() => setPaying(false)} />}
     </div>
   );
 }

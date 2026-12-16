@@ -135,4 +135,10 @@ export const PAIRS: [string, string, string][] = [
   ["Salle de bain", "Bathroom", "حمام"], ["Salle de sport", "Gym", "قاعة رياضة"], ["Serrure", "Lock", "قفل"], ["Sécurité", "Security", "أمان"],
   ["Télévision", "Television", "تلفاز"], ["Voiture", "Car", "سيارة"], ["École", "School", "مدرسة"], ["Électricité", "Electricity", "كهرباء"],
   ["Étiquette", "Label", "ملصق"], ["Étoile", "Star", "نجمة"],
+  // Partner faculty price (verified faculty)
+  ["Prix faculté partenaire", "Partner faculty price", "سعر الكلية الشريكة"],
+  ["−{pct} % · {months} premiers mois", "−{pct}% · first {months} months", "−{pct}% · أول {months} أشهر"],
+  ["Votre faculté {faculty} est vérifiée : −{pct} % sur votre loyer pendant les {months} premiers mois, soit {price} TND / mois puis {base} TND.",
+    "Your faculty {faculty} is verified: −{pct}% on your rent for the first {months} months, i.e. {price} TND / month, then {base} TND.",
+    "تم التحقق من كليتك {faculty}: خصم {pct}% على إيجارك خلال أول {months} أشهر، أي {price} دينار / شهر ثم {base} دينار."],
 ];

@@ -15,6 +15,8 @@ import { resendSignupCode } from "@/features/auth/application/otp";
 import { saveOnboardingProfile } from "@/features/auth/application/onboarding-storage";
 import { loadProfile, type StudentProfile } from "@/features/profile/application/profile";
 import { Avatar, initialsOf } from "@/features/profile/presentation/parts";
+import { PhoneSheet } from "@/features/profile/presentation/ContactFlows";
+import { loadAccountRequests } from "@/features/profile/application/account";
 import { DEMO_CODE, PHONE_CODE_LENGTH, PHONE_RESEND_SECONDS, SMS_SERVICE_READY, confirmPhoneCode, sendPhoneCode } from "../application/phone-verification";
 
 // « Ma vérification » (Profil V4 › profile-verify): summary of the required checks, then one card per
@@ -327,8 +329,41 @@ function EmailStep({ address }: { address: string }) {
 // ---------------------------------------------------------------------------
 // Téléphone : code SMS (service pas encore branché, voir phone-verification.ts)
 // ---------------------------------------------------------------------------
+// « Modifier » / « Ajouter mon numéro » open the same sheet as Sécurité du compte, here on the page.
+function usePhoneChange(onChanged: () => void) {
+  const router = useRouter();
+  const [sheet, setSheet] = useState<{ profile: StudentProfile; pending: { number: string } | null } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const changed = useRef(false);
+
+  async function open() {
+    if (opening) return;
+    setOpening(true);
+    try {
+      const [profile, requests] = await Promise.all([loadProfile(), loadAccountRequests().catch(() => null)]);
+      if (!profile) throw new Error("anonymous");
+      changed.current = false;
+      setSheet({ profile, pending: requests?.phone_change ?? null });
+    } catch {
+      router.push("/profil/securite");
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  // The verification status is reloaded when the sheet closes, so its success screen stays visible.
+  function close() {
+    setSheet(null);
+    if (changed.current) onChanged();
+  }
+
+  const node = sheet ? <PhoneSheet profile={sheet.profile} pending={sheet.pending} onClose={close} onChanged={() => { changed.current = true; }} /> : null;
+  return { open, opening, node };
+}
+
 function PhoneStep({ phone, onVerified }: { phone: VerificationStatus["phone"]; onVerified: () => void }) {
   const t = useT();
+  const phoneChange = usePhoneChange(onVerified);
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -345,7 +380,10 @@ function PhoneStep({ phone, onVerified }: { phone: VerificationStatus["phone"]; 
     return (
       <div className="vf-empty">
         <p>{t("Ajoutez votre numéro de téléphone dans Sécurité du compte pour le vérifier.")}</p>
-        <Link href="/profil/securite" className="secondary-button">{t("Ajouter mon numéro")}</Link>
+        <button type="button" className="secondary-button" onClick={phoneChange.open} disabled={phoneChange.opening}>
+          {phoneChange.opening && <Loader2 className="spin-icon" size={18} aria-hidden="true" />}{t("Ajouter mon numéro")}
+        </button>
+        {phoneChange.node}
       </div>
     );
   }
@@ -388,7 +426,12 @@ function PhoneStep({ phone, onVerified }: { phone: VerificationStatus["phone"]; 
 
   return (
     <div className="vf-form">
-      <p className="vf-faculty"><Phone size={16} aria-hidden="true" /><span dir="ltr">{phone.number}</span><Link href="/profil/securite" className="text-button">{t("Modifier")}</Link></p>
+      <p className="vf-faculty"><Phone size={16} aria-hidden="true" /><span dir="ltr">{phone.number}</span>
+        <button type="button" className="text-button" onClick={phoneChange.open} disabled={phoneChange.opening}>
+          {phoneChange.opening ? <Loader2 className="spin-icon" size={15} aria-hidden="true" /> : t("Modifier")}
+        </button>
+      </p>
+      {phoneChange.node}
       {!SMS_SERVICE_READY && (
         <p className="mh-notice tone-sand"><MessageSquareText size={16} aria-hidden="true" />
           <span>{t("Mode démo : l’envoi des SMS arrive bientôt. En attendant, saisissez le code {code}.", { code: DEMO_CODE })}</span>

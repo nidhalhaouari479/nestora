@@ -6,7 +6,8 @@ import { Bell, CalendarDays, ChevronRight, Hourglass, House, Layers, UserRound, 
 import { useRemaining } from "@/features/holds/application/holds";
 import { Wordmark } from "@/shared/presentation/components/BrandMark";
 import { useIntlLocale, useT } from "@/shared/i18n/client";
-import { isActiveVisit, visitTime, type MyHousing } from "../application/my-housing";
+import { isActiveVisit, visitTime, type MyHold, type MyHousing, type MyVisit } from "../application/my-housing";
+import { longDay } from "../application/visit-format";
 import { activeHolds, heroCase, moveProgress, useMyHousing } from "../application/use-my-housing";
 import { HousingGate } from "./HousingParts";
 
@@ -30,6 +31,61 @@ function HoldTimer({ expiresAt }: { expiresAt: string }) {
   return <strong>{`${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`}</strong>;
 }
 
+type HeroPhoto = { url: string; position: string } | null | undefined;
+
+// Photo card at the top of Mon logement (dossier, visit or option), a shortcut to its follow-up page.
+function HeroCard({ href, photo, tag, tone, title, children }: { href: string; photo: HeroPhoto; tag: string; tone?: "visit" | "hold"; title: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="hz-hero">
+      <span className="hz-hero-photo" aria-hidden="true"
+        style={{ backgroundImage: `url('${photo?.url ?? "/images/listings/studio-thumb.jpg"}')`, backgroundPosition: photo?.position ?? "center 35%" }} />
+      <span className="hz-hero-copy">
+        <span className={`hz-tag${tone ? ` ${tone}` : ""}`}><i aria-hidden="true" />{tag}</span>
+        <span>
+          <strong className="hz-hero-title">{title}</strong>
+          <small>{children}</small>
+        </span>
+      </span>
+      <span className="hz-hero-arrow" aria-hidden="true"><ChevronRight size={18} /></span>
+    </Link>
+  );
+}
+
+// Visit shown at the top: the next confirmed appointment, else the latest request still waiting.
+function heroVisit(visits: MyVisit[]) {
+  const active = visits.filter((visit) => isActiveVisit(visit.status));
+  const confirmed = active.filter((visit) => visit.status === "confirmed" && visitTime(visit))
+    .sort((a, b) => (visitTime(a) ?? 0) - (visitTime(b) ?? 0));
+  return confirmed[0] ?? [...active].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+}
+
+function VisitHero({ visit }: { visit: MyVisit }) {
+  const t = useT();
+  const locale = useIntlLocale();
+  const when = visitTime(visit);
+  const alternatives = visit.status === "slot_confirmation" && (visit.alternative_slots?.length ?? 0) > 0;
+  const count = visit.proposed_slots.length;
+  return (
+    <HeroCard href={`/mon-logement/visites/${visit.id}`} photo={visit.listing.photo} tone="visit" title={visit.listing.title}
+      tag={t(visit.status === "confirmed" ? "Visite confirmée" : alternatives ? "2 créneaux proposés" : "En attente de confirmation")}>
+      {visit.status === "confirmed" && when
+        ? `${longDay(when, locale)} · ${visit.slot_start} – ${visit.slot_end}`
+        : alternatives ? t("Choisissez un créneau proposé") : `${t(count === 1 ? "{n} créneau transmis" : "{n} créneaux transmis", { n: count })} · ${t("En attente du retour du propriétaire")}`}
+    </HeroCard>
+  );
+}
+
+function HoldHero({ hold }: { hold: MyHold }) {
+  const t = useT();
+  const remaining = useRemaining(hold.expires_at, 0, 30_000);
+  const minutes = Math.max(0, Math.floor(remaining / 60_000));
+  return (
+    <HeroCard href={`/options/${hold.id}`} photo={hold.listing.photo} tone="hold" title={hold.listing.title} tag={t("Option active")}>
+      {t("{time} restantes", { time: `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min` })}
+    </HeroCard>
+  );
+}
+
 function Hub({ data }: { data: MyHousing }) {
   const t = useT();
   const locale = useIntlLocale();
@@ -40,6 +96,7 @@ function Hub({ data }: { data: MyHousing }) {
     .filter((visit) => visit.status === "confirmed" && visitTime(visit))
     .sort((a, b) => (visitTime(a) ?? 0) - (visitTime(b) ?? 0))[0];
   const dossier = heroCase(cases);
+  const visit = heroVisit(visits);
   const progress = dossier ? moveProgress(dossier) : null;
   const renting = cases.some((item) => item.status === "move_in");
   const plural = (count: number, one: string, many: string) => t(count === 1 ? one : many, { n: count });
@@ -47,19 +104,16 @@ function Hub({ data }: { data: MyHousing }) {
 
   return (
     <>
+      {/* Priority: active dossier, then a visit in progress, then an active option, else the empty card. */}
       {dossier && progress ? (
-        <Link href="/mon-logement/emmenagement" className="hz-hero">
-          <span className="hz-hero-photo" aria-hidden="true"
-            style={{ backgroundImage: `url('${dossier.listing?.photo?.url ?? "/images/listings/studio-thumb.jpg"}')`, backgroundPosition: dossier.listing?.photo?.position ?? "center 35%" }} />
-          <span className="hz-hero-copy">
-            <span className="hz-tag"><i aria-hidden="true" />{t(progress.done ? "Logement actif" : progress.step <= 1 ? "Demande en vérification" : "Dossier actif")}</span>
-            <span>
-              <strong className="hz-hero-title">{dossier.listing?.title ?? t("Mon dossier de location")}</strong>
-              <small>{t(progress.status)}</small>
-            </span>
-          </span>
-          <span className="hz-hero-arrow" aria-hidden="true"><ChevronRight size={18} /></span>
-        </Link>
+        <HeroCard href="/mon-logement/emmenagement" photo={dossier.listing?.photo} title={dossier.listing?.title ?? t("Mon dossier de location")}
+          tag={t(progress.done ? "Logement actif" : progress.step <= 1 ? "Demande en vérification" : "Dossier actif")}>
+          {t(progress.status)}
+        </HeroCard>
+      ) : visit ? (
+        <VisitHero visit={visit} />
+      ) : live[0] ? (
+        <HoldHero hold={live[0]} />
       ) : (
         <section className="hz-none" aria-labelledby="hz-none-title">
           <h2 id="hz-none-title">{t("Votre futur chez-vous")}</h2>

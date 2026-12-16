@@ -22,7 +22,7 @@ export default async function WelcomePage() {
             <StartButton />
             <Link className="secondary-button" href="/explore">{t("Explorer sans compte")}</Link>
           </div>
-          <Link className="welcome-login" href="/auth/login">{t("Déjà un compte ?")} <b>{t("Se connecter")}</b></Link>
+          <Link className="welcome-login" href="/auth/register">{t("Pas encore de compte ?")} <b>{t("Créer un compte")}</b></Link>
           <p className="welcome-language">Français · English · العربية</p>
         </section>
       </main>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { loadMyHousing, type MyCase, type MyHold, type MyHousing, type MyVisit } from "./my-housing";
+import { caseDisplayStatus, loadMyHousing, type MyCase, type MyHold, type MyHousing, type MyVisit } from "./my-housing";
 
 export type HousingState = { status: "loading" } | { status: "anonymous" } | { status: "error" } | { status: "ready"; data: MyHousing };
 
@@ -62,7 +62,8 @@ export type MoveProgress = { step: number; status: string; done: boolean };
 
 export function moveProgress(item: MyCase): MoveProgress {
   const balances = (item.payments ?? []).filter((payment) => payment.kind === "balance");
-  switch (item.status) {
+  // caseDisplayStatus: a verified booking payment completes step 1 (same rule as the Emménagement journey).
+  switch (caseDisplayStatus(item)) {
     case "open":
     case "payment_review":
       return { step: 1, status: "Paiement en vérification", done: false };

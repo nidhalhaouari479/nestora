@@ -118,6 +118,13 @@ export const CASE_LABELS: Record<MyCase["status"], { label: string; tone: Tone }
   cancelled: { label: "Annulé", tone: "muted" },
 };
 
+// Status shown to the student: a case whose booking payment is verified is already « Contrat en préparation »,
+// even before the team clicks « Valider la réservation » (same rule as the Emménagement journey).
+export function caseDisplayStatus(item: Pick<MyCase, "status" | "payments">): MyCase["status"] {
+  const depositVerified = (item.payments ?? []).some((payment) => payment.kind === "initial" && payment.status === "reconciled");
+  return (item.status === "open" || item.status === "payment_review") && depositVerified ? "contract" : item.status;
+}
+
 export function isActiveVisit(status: MyVisit["status"]) {
   return status === "requested" || status === "slot_confirmation" || status === "confirmed";
 }
@@ -170,6 +177,11 @@ export function visitTime(visit: Pick<MyVisit, "confirmed_date" | "slot_start">)
 
 export function slotTime(slot: VisitSlot) {
   return Date.parse(`${slot.date}T${slot.start}:00+01:00`);
+}
+
+// Date shown for a past visit: the appointment, else the first proposed day.
+export function visitDisplayTime(visit: MyVisit) {
+  return visitTime(visit) ?? (visit.proposed_slots[0] ? slotTime(visit.proposed_slots[0]) : Date.parse(visit.created_at));
 }
 
 // "sam. 17 oct. à 14:30" in Tunis time.

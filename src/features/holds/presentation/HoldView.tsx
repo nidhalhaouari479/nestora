@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRight, CalendarDays, Check, Clock3, History, Info, Loader2, MapPinned, Search, X } from "lucide-react";
 import { useIntlLocale, useT } from "@/shared/i18n/client";
 import { dayTime } from "@/features/housing/application/visit-format";
 import { HzHeader } from "@/features/housing/presentation/HousingParts";
+import { HzSheet } from "@/features/housing/presentation/HzSheet";
 import { FINAL_WINDOW_MS, formatDuration, releaseHold, useRemaining, type HoldDetail } from "../application/holds";
 import { HoldListingCard } from "./HoldListingCard";
 import { Dialog } from "./Dialog";
@@ -145,28 +146,35 @@ function Journey({ hold, closedLabel }: { hold: HoldDetail; closedLabel: string 
 }
 
 // Expired option: 48 h suspension of new options.
-function ExpiredHold({ hold, offset }: { hold: HoldDetail; offset: number }) {
+function ExpiredPanel({ hold, offset }: { hold: HoldDetail; offset: number }) {
   const t = useT();
   const locale = useIntlLocale();
   const remaining = useRemaining(hold.suspended_until, offset, 30_000);
   const done = !hold.suspended_until || remaining <= 0;
   const progress = done ? 100 : Math.min(100, Math.max(0, 100 - (remaining / SUSPENSION_MS) * 100));
   return (
+    <section className="hz-archive expired">
+      <span className="hz-emblem" aria-hidden="true"><Clock3 size={26} /></span>
+      <h1>{t("Option expirée")}</h1>
+      <p>{t("Les 24 h sont écoulées. Votre option n’est plus active.")}</p>
+      <div className={`hz-cooldown${done ? " complete" : ""}`}>
+        <div className="hz-cooldown-head">{done ? <Check size={15} aria-hidden="true" /> : <Clock3 size={15} aria-hidden="true" />}<span>{t(done ? "Suspension terminée" : "Nouvelles options suspendues")}</span><span>48 h</span></div>
+        <strong className="hz-cooldown-time">{done ? t("48 h écoulées") : t("{time} restantes", { time: formatDuration(remaining) })}</strong>
+        <div className="hz-bar" role="progressbar" aria-label={t("Temps de suspension écoulé")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><span style={{ width: `${progress}%` }} /></div>
+        <div className="hz-legend"><span>{t("Expiration")}</span><span>24 h</span><span>{t("Fin des 48 h")}</span></div>
+        {hold.suspended_until && <p>{t(done ? "Fin de cette suspension :" : "Réactivation prévue :")} <strong>{dayTime(hold.suspended_until, locale)}</strong></p>}
+      </div>
+    </section>
+  );
+}
+
+function ExpiredHold({ hold, offset }: { hold: HoldDetail; offset: number }) {
+  const t = useT();
+  return (
     <>
       <ListingCard hold={hold} />
       <div className="hz-body">
-        <section className="hz-archive">
-          <span className="hz-emblem" aria-hidden="true"><Clock3 size={26} /></span>
-          <h1>{t("Option expirée")}</h1>
-          <p>{t("Les 24 h sont écoulées. Votre option n’est plus active.")}</p>
-          <div className={`hz-cooldown${done ? " complete" : ""}`}>
-            <div className="hz-cooldown-head">{done ? <Check size={15} aria-hidden="true" /> : <Clock3 size={15} aria-hidden="true" />}<span>{t(done ? "Suspension terminée" : "Nouvelles options suspendues")}</span><span>48 h</span></div>
-            <strong className="hz-cooldown-time">{done ? t("48 h écoulées") : t("{time} restantes", { time: formatDuration(remaining) })}</strong>
-            <div className="hz-bar" role="progressbar" aria-label={t("Temps de suspension écoulé")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><span style={{ width: `${progress}%` }} /></div>
-            <div className="hz-legend"><span>{t("Expiration")}</span><span>24 h</span><span>{t("Fin des 48 h")}</span></div>
-            {hold.suspended_until && <p>{t(done ? "Fin de cette suspension :" : "Réactivation prévue :")} <strong>{dayTime(hold.suspended_until, locale)}</strong></p>}
-          </div>
-        </section>
+        <ExpiredPanel hold={hold} offset={offset} />
         <p className="hz-warn blue"><Info size={18} aria-hidden="true" /><span>{t("Vous pouvez toujours explorer les logements et demander des visites. Seule l’activation d’options 24 h est suspendue.")}</span></p>
         <Journey hold={hold} closedLabel="Option expirée" />
         <Link href="/explore" className="hz-action">{t("Continuer à explorer")}</Link>
@@ -176,17 +184,24 @@ function ExpiredHold({ hold, offset }: { hold: HoldDetail; offset: number }) {
 }
 
 // Another student rented the listing; closed with no penalty.
+function RentedPanel() {
+  const t = useT();
+  return (
+    <section className="hz-archive">
+      <span className="hz-emblem" aria-hidden="true"><MapPinned size={26} /></span>
+      <h1>{t("Ce logement a déjà été loué.")}</h1>
+      <p>{t("Un autre étudiant a finalisé la location. Votre option est maintenant fermée, sans pénalité pour vous.")}</p>
+    </section>
+  );
+}
+
 function RentedHold({ hold }: { hold: HoldDetail }) {
   const t = useT();
   return (
     <>
       <ListingCard hold={hold} />
       <div className="hz-body">
-        <section className="hz-archive">
-          <span className="hz-emblem" aria-hidden="true"><MapPinned size={26} /></span>
-          <h1>{t("Ce logement a déjà été loué.")}</h1>
-          <p>{t("Un autre étudiant a finalisé la location. Votre option est maintenant fermée, sans pénalité pour vous.")}</p>
-        </section>
+        <RentedPanel />
         <p className="hz-warn blue"><Search size={18} aria-hidden="true" /><span><strong>{t("D’autres logements vous attendent")}</strong>{t("Retrouvez des logements similaires près de votre campus.")}</span></p>
         <Link href="/search" className="hz-action">{t("Voir des logements similaires")}</Link>
       </div>
@@ -195,6 +210,20 @@ function RentedHold({ hold }: { hold: HoldDetail }) {
 }
 
 // Released voluntarily, or converted (Instant Booking / booking after a visit).
+function ClosedPanel({ hold }: { hold: HoldDetail }) {
+  const t = useT();
+  const converted = hold.status === "converted";
+  return (
+    <section className="hz-archive">
+      <span className="hz-emblem" aria-hidden="true">{converted ? <Check size={26} /> : <History size={26} />}</span>
+      <h1>{t(converted ? "Option confirmée" : "Option libérée")}</h1>
+      <p>{converted
+        ? t("Vous avez poursuivi votre parcours pour ce logement.") + (hold.case?.payment_reference ? ` ${t("Paiement {ref} en vérification.", { ref: hold.case.payment_reference })}` : "")
+        : t("Vous avez choisi de ne pas poursuivre cette option. Aucune pénalité n’a été appliquée.")}</p>
+    </section>
+  );
+}
+
 function ClosedHold({ hold }: { hold: HoldDetail }) {
   const t = useT();
   const converted = hold.status === "converted";
@@ -202,13 +231,7 @@ function ClosedHold({ hold }: { hold: HoldDetail }) {
     <>
       <ListingCard hold={hold} />
       <div className="hz-body">
-        <section className="hz-archive">
-          <span className="hz-emblem" aria-hidden="true">{converted ? <Check size={26} /> : <History size={26} />}</span>
-          <h1>{t(converted ? "Option confirmée" : "Option libérée")}</h1>
-          <p>{converted
-            ? t("Vous avez poursuivi votre parcours pour ce logement.") + (hold.case?.payment_reference ? ` ${t("Paiement {ref} en vérification.", { ref: hold.case.payment_reference })}` : "")
-            : t("Vous avez choisi de ne pas poursuivre cette option. Aucune pénalité n’a été appliquée.")}</p>
-        </section>
+        <ClosedPanel hold={hold} />
         <Journey hold={hold} closedLabel={converted ? "Option confirmée" : "Option libérée"} />
         <Link href={converted ? "/mon-logement" : `/logements/${hold.listing.slug}`} className="hz-action">
           {t(converted ? "Ouvrir Mon logement" : "Revoir le logement")}
@@ -216,6 +239,33 @@ function ClosedHold({ hold }: { hold: HoldDetail }) {
       </div>
     </>
   );
+}
+
+// « Historique » of Options 24 h: the detail of a closed option in a bottom sheet, without leaving the list.
+export function HoldHistorySheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const t = useT();
+  const { state, refresh } = useHold(id);
+  let content: ReactNode;
+  if (state.status === "loading") {
+    content = <p className="hz-sheet-loading"><Loader2 className="spin-icon" size={20} aria-hidden="true" />{t("Chargement de votre option…")}</p>;
+  } else if (state.status !== "ready") {
+    content = <HoldStatusGate state={state} onRetry={refresh} />;
+  } else {
+    const { hold, offset } = state;
+    const expired = hold.status === "expired";
+    const rented = !expired && hold.closed_reason === "listing_rented";
+    content = (
+      <>
+        {expired ? <ExpiredPanel hold={hold} offset={offset} /> : rented ? <RentedPanel /> : <ClosedPanel hold={hold} />}
+        <ListingCard hold={hold} />
+        {hold.status !== "active" && (
+          <Journey hold={hold} closedLabel={expired ? "Option expirée" : hold.status === "converted" ? "Option confirmée" : rented ? "Option fermée" : "Option libérée"} />
+        )}
+        <button type="button" className="hz-action" onClick={onClose}>{t("Retour à l’historique")}</button>
+      </>
+    );
+  }
+  return <HzSheet title="Détail de l’option" onClose={onClose}>{content}</HzSheet>;
 }
 
 function Screen({ id }: { id: string }) {

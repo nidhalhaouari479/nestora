@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, Clock3 } from "lucide-react";
 import { useIntlLocale, useT } from "@/shared/i18n/client";
 import { VisitQuotaNote } from "@/features/visits/presentation/VisitQuotaNote";
-import { HISTORY_LABELS, isActiveVisit, slotTime, visitHistoryKind, visitTime, type MyVisit } from "../application/my-housing";
+import { HISTORY_LABELS, isActiveVisit, visitDisplayTime, visitHistoryKind, type MyCase, type MyVisit } from "../application/my-housing";
 import { daysUntil, longDay } from "../application/visit-format";
 import { useMyHousing } from "../application/use-my-housing";
 import { HousingGate, HzHeader, HzLocation, HzPhoto } from "./HousingParts";
+import { VisitHistorySheet } from "./VisitTracking";
 
 const STATUS_LABELS: Record<MyVisit["status"], string> = {
   requested: "En attente de confirmation",
@@ -31,12 +32,10 @@ export function VisitChip({ visit }: { visit: MyVisit }) {
   return <span className={`hz-chip ${visitChipTone(visit)}`}>{t(STATUS_LABELS[visit.status])}</span>;
 }
 
-// Date shown for a past visit: the appointment, else the first proposed day.
-export function visitDisplayTime(visit: MyVisit) {
-  return visitTime(visit) ?? (visit.proposed_slots[0] ? slotTime(visit.proposed_slots[0]) : Date.parse(visit.created_at));
-}
+export { visitDisplayTime };
 
-function VisitCard({ visit }: { visit: MyVisit }) {
+// Active visits open their own page; past visits (onOpen) open the detail sheet over the list.
+function VisitCard({ visit, onOpen }: { visit: MyVisit; onOpen?: () => void }) {
   const t = useT();
   const locale = useIntlLocale();
   const pending = visit.status === "requested" || visit.status === "slot_confirmation";
@@ -44,9 +43,10 @@ function VisitCard({ visit }: { visit: MyVisit }) {
   const when = visitDisplayTime(visit);
   const kind = visitHistoryKind(visit);
   const historyTone = kind === "cancelled" ? "cancelled" : kind === "interested" || kind === "verifying" ? "pending" : "";
+  const label = `${visit.listing.title} · ${t(STATUS_LABELS[visit.status])}`;
 
-  return (
-    <Link href={`/mon-logement/visites/${visit.id}`} className="hz-visit" aria-label={`${visit.listing.title} · ${t(STATUS_LABELS[visit.status])}`}>
+  const content = (
+    <>
       <span className="hz-visit-main">
         <HzPhoto photo={visit.listing.photo} className="hz-visit-photo" />
         <span className="hz-visit-copy">
@@ -76,8 +76,12 @@ function VisitCard({ visit }: { visit: MyVisit }) {
           <span><strong>{longDay(when, locale)}</strong><small className={`hz-history-outcome ${kind}`}>{t(HISTORY_LABELS[kind])}</small></span>
         </span>
       )}
-    </Link>
+    </>
   );
+
+  return onOpen
+    ? <button type="button" className="hz-visit" aria-label={label} aria-haspopup="dialog" onClick={onOpen}>{content}</button>
+    : <Link href={`/mon-logement/visites/${visit.id}`} className="hz-visit" aria-label={label}>{content}</Link>;
 }
 
 function Empty({ title, text }: { title: string; text: string }) {
@@ -91,9 +95,13 @@ function Empty({ title, text }: { title: string; text: string }) {
   );
 }
 
-function VisitList({ visits, initialTab }: { visits: MyVisit[]; initialTab: "active" | "history" }) {
+function VisitList({ visits, cases, refresh, initialTab }: { visits: MyVisit[]; cases: MyCase[]; refresh: () => Promise<void>; initialTab: "active" | "history" }) {
   const t = useT();
   const [tab, setTab] = useState(initialTab);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const closeSheet = useCallback(() => setOpenId(null), []);
+  // Read from the latest list, so the sheet follows a change (e.g. « Je ne souhaite plus réserver »).
+  const opened = openId ? visits.find((visit) => visit.id === openId && !isActiveVisit(visit.status)) : undefined;
   const active = visits.filter((visit) => isActiveVisit(visit.status));
   const history = visits.filter((visit) => !isActiveVisit(visit.status));
   const confirmed = active.filter((visit) => visit.status === "confirmed").length;
@@ -112,22 +120,23 @@ function VisitList({ visits, initialTab }: { visits: MyVisit[]; initialTab: "act
       </div>
       <div className="hz-content" role="tabpanel" id="hz-visits-panel" aria-labelledby={tab === "active" ? "hz-tab-active" : "hz-tab-history"}>
         {shown.length > 0
-          ? shown.map((visit) => <VisitCard key={visit.id} visit={visit} />)
+          ? shown.map((visit) => <VisitCard key={visit.id} visit={visit} onOpen={tab === "history" ? () => setOpenId(visit.id) : undefined} />)
           : tab === "active"
             ? <Empty title="Aucune visite en cours" text="Vos demandes et rendez-vous apparaîtront ici." />
             : <Empty title="Votre historique est vide" text="Vos visites passées seront disponibles ici." />}
         {tab === "active" && <VisitQuotaNote />}
       </div>
+      {opened && <VisitHistorySheet visit={opened} cases={cases} refresh={refresh} onClose={closeSheet} />}
     </>
   );
 }
 
 export function MyVisits({ initialTab = "active" }: { initialTab?: "active" | "history" }) {
-  const { state, retry } = useMyHousing();
+  const { state, retry, refresh } = useMyHousing();
   return (
     <>
       <HzHeader title="Mes visites" />
-      <HousingGate state={state} retry={retry}>{({ visits }) => <VisitList visits={visits} initialTab={initialTab} />}</HousingGate>
+      <HousingGate state={state} retry={retry}>{({ visits, cases }) => <VisitList visits={visits} cases={cases} refresh={refresh} initialTab={initialTab} />}</HousingGate>
     </>
   );
 }

@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, BookmarkCheck, CalendarDays, CalendarX2, Check, 
 import { useIntlLocale, useT } from "@/shared/i18n/client";
 import { Dialog } from "@/features/holds/presentation/Dialog";
 import {
-  chooseVisitAlternative, declineVisitBooking, isMissingFeature, slotTime, visitHistoryKind,
+  chooseVisitAlternative, declineVisitBooking, isMissingFeature, slotTime, visitDisplayTime, visitHistoryKind,
   type MyCase, type MyVisit, type VisitHistoryKind, type VisitSlot,
 } from "../application/my-housing";
 import { dayNumber, longDay, monthShort, shortDay, weekday } from "../application/visit-format";
@@ -15,7 +15,7 @@ import { moveProgress, useMyHousing } from "../application/use-my-housing";
 import { HousingGate, HzHeader, HzLocation, HzPhoto } from "./HousingParts";
 import { VisitActions } from "./VisitActions";
 import { ConfirmedVisitView } from "./VisitConfirmed";
-import { visitDisplayTime } from "./MyVisits";
+import { HzSheet } from "./HzSheet";
 
 function PendingProperty({ visit }: { visit: MyVisit }) {
   const t = useT();
@@ -195,6 +195,24 @@ function DeclineDialog({ visit, onClose, onDone }: { visit: MyVisit; onClose: ()
 
 // Completed or cancelled visit: what happened and what the student can do next.
 function VisitOutcomeView({ visit, cases, refresh }: { visit: MyVisit; cases: MyCase[]; refresh: () => Promise<void> }) {
+  return (
+    <>
+      <HzHeader title="Détail de la visite" back="/mon-logement/visites?tab=historique" crumb="Mes visites" />
+      <div className="hz-body"><VisitOutcomeContent visit={visit} cases={cases} refresh={refresh} /></div>
+    </>
+  );
+}
+
+// « Historique » of Mes visites: the same detail in a bottom sheet, without leaving the list.
+export function VisitHistorySheet({ visit, cases, refresh, onClose }: { visit: MyVisit; cases: MyCase[]; refresh: () => Promise<void>; onClose: () => void }) {
+  return (
+    <HzSheet title="Détail de la visite" onClose={onClose}>
+      <VisitOutcomeContent visit={visit} cases={cases} refresh={refresh} onClose={onClose} />
+    </HzSheet>
+  );
+}
+
+function VisitOutcomeContent({ visit, cases, refresh, onClose }: { visit: MyVisit; cases: MyCase[]; refresh: () => Promise<void>; onClose?: () => void }) {
   const t = useT();
   const locale = useIntlLocale();
   const router = useRouter();
@@ -209,8 +227,6 @@ function VisitOutcomeView({ visit, cases, refresh }: { visit: MyVisit; cases: My
 
   return (
     <>
-      <HzHeader title="Détail de la visite" back="/mon-logement/visites?tab=historique" crumb="Mes visites" />
-      <div className="hz-body">
         {kind !== "cancelled" && <div className="hz-visit-status"><span><Check size={13} aria-hidden="true" />{t("Visite effectuée")}</span></div>}
         <section className={`hz-outcome-panel ${kind}`}>
           <span className="hz-outcome-emblem" aria-hidden="true"><Icon size={28} /></span>
@@ -263,9 +279,10 @@ function VisitOutcomeView({ visit, cases, refresh }: { visit: MyVisit; cases: My
             </>
           )}
           {kind === "verifying" && <Link href={`/mon-logement/visites/${visit.id}/paiement`} className="hz-action">{t("Suivre ma demande")}<ChevronRight size={17} aria-hidden="true" /></Link>}
-          {kind === "cancelled" && <Link href="/mon-logement/visites?tab=historique" className="hz-action outline">{t("Retour à mes visites")}</Link>}
+          {kind === "cancelled" && (onClose
+            ? <button type="button" className="hz-action outline" onClick={onClose}>{t("Fermer")}</button>
+            : <Link href="/mon-logement/visites?tab=historique" className="hz-action outline">{t("Retour à mes visites")}</Link>)}
         </div>
-      </div>
       {declining && <DeclineDialog visit={visit} onClose={() => setDeclining(false)} onDone={refresh} />}
     </>
   );

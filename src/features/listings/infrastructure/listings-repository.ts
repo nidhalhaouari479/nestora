@@ -1,3 +1,4 @@
+import { lightImage } from "@/shared/application/light-image";
 import { getSupabaseServerClient } from "@/shared/infrastructure/supabase/server-client";
 import type { FeatureKind, Listing, ListingFeature, ListingGender, ListingType } from "../domain/listing";
 import { matchesFilters, type ListingFilters } from "../application/listing-filters";
@@ -33,6 +34,7 @@ type ListingRow = {
   landlord_verified: boolean;
   confidence_score: number | null;
   listing_photos: { url: string; alt: string; position: string; sort_order: number }[];
+  video_url?: string | null;
   listing_feature_values: { value: string; listing_features: FeatureRow | null }[];
 };
 
@@ -81,7 +83,8 @@ function toListing(row: ListingRow): Listing {
     photosVerified: row.photos_verified,
     landlordVerified: row.landlord_verified,
     confidenceScore: row.confidence_score,
-    photos: [...row.listing_photos].sort((a, b) => a.sort_order - b.sort_order).map(({ url, alt, position }) => ({ url, alt, position })),
+    photos: [...row.listing_photos].sort((a, b) => a.sort_order - b.sort_order).map(({ url, alt, position }) => ({ url: lightImage(url), alt, position })),
+    videoUrl: row.video_url ?? null,
     features: toFeatures(row.listing_feature_values ?? []),
   };
 }
@@ -120,6 +123,26 @@ async function loadHighlights(): Promise<{ code: string; name: string }[]> {
     return DEMO_HIGHLIGHTS;
   }
   return data as { code: string; name: string }[];
+}
+
+// « Confiance » list managed in the backoffice: every active item, ticked or not on a given listing.
+const DEMO_TRUST = [
+  { code: "verified_onsite", name: "Visité sur place", icon: "check" },
+  { code: "address_verified", name: "Adresse vérifiée", icon: "map-pin" },
+  { code: "photos_verified", name: "Photos vérifiées", icon: "camera" },
+  { code: "landlord_verified", name: "Bailleur vérifié", icon: "id-card" },
+];
+
+export async function getTrustFeatures(): Promise<{ code: string; name: string; icon: string }[]> {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) return DEMO_TRUST;
+  const { data, error } = await supabase.from("listing_features").select("code, name, icon")
+    .eq("kind", "trust").eq("is_active", true).order("sort_order").order("name");
+  if (error) {
+    console.warn(`[listings] Supabase query failed, using demo trust list: ${error.message}`);
+    return DEMO_TRUST;
+  }
+  return data as { code: string; name: string; icon: string }[];
 }
 
 export async function getHomeListings(universityId: string | null) {

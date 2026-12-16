@@ -9,9 +9,19 @@
   --ad-blue-muted: #d8eaf2; --ad-blue-tint: #e4f2f8; --ad-blue-wash: #edf6fa; --ad-blue-faint: #f5fafc;
   --ad-text-secondary: #526b80; --ad-text-muted: #657988; --ad-border: #dce4e9;
   --ad-neutral: #f8f7f3; --ad-surface: #fffefa;
+  /* Partner faculty price: gold new rent, black base rent */
+  --ad-gold: #a87a12; --ad-gold-deep: #7a5a0e; --ad-gold-bg: #fdf6e3; --ad-gold-border: #e2c46d; --ad-black: #111111;
   --ad-success: #2a7366; --ad-success-strong: #286a5f; --ad-success-bg: #e8f4ef; --ad-success-border: #b8dacf;
   --ad-warning: #9c5a0c; --ad-warning-bg: #fff3df; --ad-error: #b12b1f; --ad-error-bg: #fff1ee;
   --ad-gradient-action: linear-gradient(145deg, #00547c, #17466d);
+  /* Typography: signature (Source Serif 4 · 600/700), product (Instrument Sans · 400–700), Arabic (IBM Plex Sans Arabic).
+     Arabic glyphs always fall back to IBM Plex Sans Arabic; in Arabic it leads both stacks. */
+  --ad-font-product: var(--font-product), var(--font-arabic), Arial, Helvetica, sans-serif;
+  --ad-font-signature: var(--font-signature), var(--font-arabic), Georgia, "Times New Roman", serif;
+}
+:root:lang(ar) {
+  --ad-font-product: var(--font-arabic), var(--font-product), Arial, sans-serif;
+  --ad-font-signature: var(--font-arabic), var(--font-signature), Georgia, serif;
 }
 /* Wordmark « AlmaDwell » */
 .ad-wordmark, .ad-wordmark * { letter-spacing: -.055em; }
@@ -29,11 +39,12 @@
   --color-muted: #526b80;
   --color-line: #dce4e9;
   --color-mark: #00547c;
-  --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
+  --font-sans: var(--ad-font-product);
+  --font-serif: var(--ad-font-signature);
   --font-mono: Consolas, monospace;
 }
 * { box-sizing: border-box; letter-spacing: 0; }
-body { margin: 0; background: #eaece8; color: var(--foreground); font-family: var(--font-inter), Arial, Helvetica, sans-serif; }
+body { margin: 0; background: #eaece8; color: var(--foreground); font-family: var(--ad-font-product); }
 button, a, input { -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; }
 button, a { touch-action: manipulation; }
@@ -45,7 +56,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #0078a8; outline-offs
 .splash-brand { position: relative; z-index: 1; padding-top: 16svh; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .splash-brand h1 { font-size: 44px; line-height: 1.1; font-weight: 800; margin: 12px 0 6px; }
 .splash-brand p { font-size: 18px; line-height: 1.3; color: var(--ad-text-secondary); margin: 8px 0 0; font-weight: 600; max-width: 240px; }
-.splash-photo { position: absolute; top: 57.5svh; bottom: 0; left: -12%; width: 124%; border-radius: 50% 50% 0 0 / 85% 85% 0 0; background: linear-gradient(180deg, transparent, #012a5066), url('/images/tunis.png') center 38% / cover; }
+.splash-photo { position: absolute; top: 57.5svh; bottom: 0; left: -12%; width: 124%; border-radius: 50% 50% 0 0 / 85% 85% 0 0; background: linear-gradient(180deg, transparent, #012a5066), url('/images/tunis.jpg') center 38% / cover; }
 .splash-link { position: absolute; inset: 0; z-index: 2; }
 .splash-brand .brand-logo-full { width: min(62vw, 232px); height: auto; filter: drop-shadow(0 14px 28px #01274d1f); animation: splash-icon-in 600ms cubic-bezier(.2,.8,.2,1.2) both, splash-exit 350ms ease-in 1550ms forwards; }
 .splash-brand h1 { animation: splash-rise 550ms cubic-bezier(.2,.8,.2,1) 500ms both, splash-exit 350ms ease-in 1600ms forwards; }
@@ -60,7 +71,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #0078a8; outline-offs
   .splash-brand .brand-logo-full, .splash-brand h1, .splash-brand p, .splash-photo { animation: none; }
 }
 .welcome-screen { min-height: 100svh; background: var(--background); }
-.welcome-hero { position: relative; height: 59.5svh; min-height: 450px; color: white; background: linear-gradient(180deg, #001c380d 25%, #001c388c 75%, #001c38db), url('/images/welcome.png') center 45% / cover; }
+.welcome-hero { position: relative; height: 59.5svh; min-height: 450px; color: white; background: linear-gradient(180deg, #001c380d 25%, #001c388c 75%, #001c38db), url('/images/welcome.jpg') center 45% / cover; }
 .welcome-brand { position: absolute; left: 22px; top: 56px; margin: 0; font-size: 25px; }
 .welcome-heading { position: absolute; bottom: 40px; left: 22px; right: 22px; }
 .photo-badge { display: inline-flex; align-items: center; padding: 10px 12px; background: #001c38; border-radius: 22px; color: white; font-size: 11px; font-weight: 600; }
@@ -79,7 +90,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #0078a8; outline-offs
 .screen-header p { text-align: center; font-size: 22px; font-weight: 700; margin: 0; }
 .auth-content .screen-header p { color: #01274d; }
 .back-button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fffefa; color: #01274d; }
-.auth-photo { position: relative; margin-top: 4px; height: 138px; border-radius: 20px; overflow: hidden; background: url('/images/auth.png') center 26% / cover; }
+.auth-photo { position: relative; margin-top: 4px; height: 138px; border-radius: 20px; overflow: hidden; background: url('/images/auth.jpg') center 26% / cover; }
 .auth-photo .photo-badge { position: absolute; left: 12px; bottom: 8px; padding: 8px 10px; font-size: 10px; }
 .auth-intro { margin: 24px 0 20px; }
 .auth-intro h1 { font-size: 22px; line-height: 1.2; font-weight: 750; margin: 0; }
@@ -176,3 +187,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid #0078a8; outline-offs
 .university-empty { padding: 24px 0; text-align: center; color: #526b80; font-size: 13px; }
 .university-footer { padding: 12px 0 calc(4px + env(safe-area-inset-bottom)); background: var(--background); }
 .university-footer .primary-button { min-height: 52px; }
+
+/* Signature typography (Source Serif 4): main headings, property titles and brand expression. */
+h1, .dc-sig-title, .dc-compact h3, .dc-pd-title, .hz-hero-title, .hz-visit-title, .hz-option-copy > strong,
+.hz-hold-listing strong, .hz-outcome-property h3, .hz-pending-property h2, .fav-title, .mv-hero-copy h2, .hz-outcome-panel h2,
+.hz-archive h1 {
+  font-family: var(--ad-font-signature);
+  font-weight: 700;
+  letter-spacing: -.01em;
+}

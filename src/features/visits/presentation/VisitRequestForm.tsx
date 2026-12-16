@@ -67,11 +67,9 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
       const slot = VISIT_SLOTS.find((item) => item.id === pick.slot)!;
       return { date: pick.iso, start: slot.start, end: slot.end };
     });
-    const confirmation = `/logements/${slug}/visite/envoyee?date=${proposals[0].date}&slot=${chosen[0].slot}&count=${proposals.length}`;
-
     // Demo listings (Supabase not configured) only preview the flow.
     if (listingId.startsWith("demo-")) {
-      router.push(confirmation);
+      router.push("/mon-logement/visites");
       return;
     }
 
@@ -96,14 +94,14 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
         return;
       }
       // preferred_dates and slot_start / slot_end are derived from proposed_slots by the database.
-      const { error } = await supabase.from("visit_requests").insert({
+      const { data: created, error } = await supabase.from("visit_requests").insert({
         listing_id: listingId,
         student_id: session.user.id,
         proposed_slots: proposals,
         preferred_dates: proposals.map((item) => item.date),
         slot_start: proposals[0].start,
         slot_end: proposals[0].end,
-      } as never);
+      } as never).select("id").maybeSingle();
       if (error?.message === "identity_required") {
         setFeedback({ message: t(IDENTITY_REQUIRED_MESSAGE), needsIdentity: true });
         return;
@@ -113,7 +111,10 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
         setFeedback({ message: known ? t(error.message) : t("Impossible d’envoyer votre demande. Réessayez dans un instant.") });
         return;
       }
-      router.push(confirmation);
+      // Straight to « Suivi de ma visite » (no intermediate « Demande envoyée » page).
+      const visitId = (created as { id: string } | null)?.id;
+      router.push(visitId ? `/mon-logement/visites/${visitId}` : "/mon-logement/visites");
+      router.refresh();
     } catch {
       setFeedback({ message: t("Impossible de joindre le service. Vérifiez votre connexion.") });
     } finally {
@@ -129,33 +130,37 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
   }
 
   const current = picks[rank];
+  const remaining = requiredDays - chosen.length;
   return (
     <>
-      <section className="hz-card" aria-labelledby="hz-pick-title">
-        <h2 id="hz-pick-title">{t(requiredDays === 1 ? "Choisissez votre créneau" : "Choisissez {n} créneaux préférés", { n: requiredDays })}</h2>
-        <p>{t("Un créneau par jour. L’équipe retient la date finale parmi vos préférences, selon la disponibilité du propriétaire.")}</p>
-        <div className="hz-priorities" role="group" aria-label={t("Vos préférences")}>
+      <section className="vr-prefs" aria-labelledby="vr-pick-title">
+        <h2 id="vr-pick-title" className="vr-title">{t(requiredDays === 1 ? "Choisissez votre créneau" : "Choisissez {n} créneaux préférés", { n: requiredDays })}</h2>
+        <p className="vr-intro">{t("Un créneau par jour. L’équipe retient la date finale parmi vos préférences, selon la disponibilité du propriétaire.")}</p>
+        <div className="vr-priorities" role="group" aria-label={t("Vos préférences")} style={{ "--vr-count": requiredDays } as React.CSSProperties}>
           {picks.map((pick, index) => (
-            <button key={index} type="button" className={`hz-priority${index === rank ? " active" : ""}${pick ? " filled" : ""}`} aria-pressed={index === rank} onClick={() => setRank(index)}>
+            <button key={index} type="button" className={`vr-priority${index === rank ? " active" : ""}${pick ? " filled" : ""}`} aria-pressed={index === rank} onClick={() => setRank(index)}>
               <small>{t("Choix {n}", { n: index + 1 })}</small>
               {pick ? <><strong>{format(pick.iso, { day: "numeric", month: "short" })}</strong><span>{pick.slot.replace("-", " – ")}</span></> : <span>{t("À sélectionner")}</span>}
             </button>
           ))}
         </div>
-        <p className="hz-counter" aria-live="polite">{t("{n} / {total} préférences sélectionnées", { n: chosen.length, total: requiredDays })}</p>
+        <p className="vr-counter" aria-live="polite">{t("{n} / {total} préférences sélectionnées", { n: chosen.length, total: requiredDays })}</p>
       </section>
 
-      <section className="hz-card" aria-labelledby="hz-picker-title">
-        <h2 id="hz-picker-title">{t(RANK_TITLES[rank] ?? "Choix {n}", { n: rank + 1 })}</h2>
-        <p>{t("Créneaux disponibles uniquement")}</p>
-        <div className="hz-dates" role="group" aria-label={t("Jours")}>
+      <section className="vr-picker" aria-labelledby="vr-picker-title">
+        <div className="vr-picker-head">
+          <h3 id="vr-picker-title">{t(RANK_TITLES[rank] ?? "Choix {n}", { n: rank + 1 })}</h3>
+          <span>{t("Créneaux disponibles uniquement")}</span>
+        </div>
+        <div className="vr-dates" role="group" aria-label={t("Jours")}>
           {days.map((item, index) => {
             const count = available[item.iso]?.length ?? 0;
             return (
-              <button key={item.iso} type="button" className={`hz-date-btn${index === dayIndex ? " active" : ""}`} aria-pressed={index === dayIndex}
+              <button key={item.iso} type="button" className={`vr-date${index === dayIndex ? " active" : ""}`} aria-pressed={index === dayIndex}
                 disabled={!count} onClick={() => setDayIndex(index)} aria-label={`${capital(format(item.iso, { weekday: "long", day: "numeric", month: "long" }))} · ${count ? t(count === 1 ? "{n} créneau" : "{n} créneaux", { n: count }) : t("Complet")}`}>
                 <span>{item.isToday ? t("Auj.") : format(item.iso, { weekday: "short" })}</span>
                 <strong>{format(item.iso, { day: "numeric" })}</strong>
+                <em>{format(item.iso, { month: "short" })}</em>
                 <small>{count ? t(count === 1 ? "{n} créneau" : "{n} créneaux", { n: count }) : t("Complet")}</small>
               </button>
             );
@@ -163,16 +168,16 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
         </div>
         {day && (
           <>
-            <p className="hz-day-label">{capital(format(day.iso, { weekday: "long", day: "numeric", month: "long" }))}<small>{t(slots.length === 1 ? "{n} créneau proposé" : "{n} créneaux proposés", { n: slots.length })}</small></p>
-            <div className="hz-slot-grid" role="radiogroup" aria-labelledby="hz-picker-title">
+            <p className="vr-slot-label">{capital(format(day.iso, { weekday: "long", day: "numeric", month: "long" }))}<small>{t(slots.length === 1 ? "{n} créneau proposé" : "{n} créneaux proposés", { n: slots.length })}</small></p>
+            <div className="vr-slots" role="radiogroup" aria-labelledby="vr-picker-title">
               {slots.map((item) => {
                 const other = usedBy(day.iso);
                 const selected = current?.iso === day.iso && current.slot === item.id;
                 return (
-                  <button key={item.id} type="button" role="radio" aria-checked={selected} className={`hz-slot-btn${selected ? " selected" : ""}`}
+                  <button key={item.id} type="button" role="radio" aria-checked={selected} className={`vr-slot${selected ? " selected" : ""}`}
                     disabled={other >= 0} onClick={() => choose(item.id)}>
-                    {item.start} – {item.end}
-                    <small>{other >= 0 ? t("Jour déjà choisi (choix {n})", { n: other + 1 }) : selected ? t("Sélectionné") : " "}</small>
+                    <span>{item.start} – {item.end}</span>
+                    {(other >= 0 || selected) && <small>{other >= 0 ? t("Jour déjà choisi (choix {n})", { n: other + 1 }) : t("Sélectionné")}</small>}
                   </button>
                 );
               })}
@@ -184,7 +189,7 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
 
       <VisitQuotaNote />
 
-      <p className="hz-next-step">
+      <p className="vr-next">
         <strong>{t(rescheduleId ? "Nouvelle confirmation" : "Après l’envoi")}</strong>
         {t(rescheduleId
           ? "Votre ancien rendez-vous est libéré. L’équipe retient une de vos nouvelles dates, qui apparaîtra dans Mon logement."
@@ -202,16 +207,18 @@ export function VisitRequestForm({ listingId, slug, clock, available, activity, 
         </p>
       )}
 
-      <button type="button" className="hz-action" onClick={submit} disabled={!ready || isSubmitting}>
-        {isSubmitting && <Loader2 className="spin-icon" size={17} aria-hidden="true" />}
-        {alreadyRequested
-          ? t("Visite déjà demandée")
-          : chosen.length < requiredDays
-            ? t(requiredDays - chosen.length === 1 ? "Choisissez encore {n} créneau" : "Choisissez encore {n} créneaux", { n: requiredDays - chosen.length })
-            : rescheduleId ? t("Envoyer mes nouvelles disponibilités") : t(requiredDays === 1 ? "Envoyer mon choix" : "Envoyer mes {n} choix", { n: requiredDays })}
-        {ready && <ArrowRight size={17} aria-hidden="true" />}
-      </button>
-      <Link href={rescheduleId ? `/mon-logement/visites/${rescheduleId}` : `/logements/${slug}`} className="hz-booking-back">{t(rescheduleId ? "Retour à ma visite" : "Retour au logement")}</Link>
+      <footer className="vr-actions">
+        <button type="button" className="vr-cta" onClick={submit} disabled={!ready || isSubmitting}>
+          {isSubmitting && <Loader2 className="spin-icon" size={17} aria-hidden="true" />}
+          {alreadyRequested
+            ? t("Visite déjà demandée")
+            : remaining > 0
+              ? t(remaining === 1 ? "Choisissez encore {n} créneau" : "Choisissez encore {n} créneaux", { n: remaining })
+              : rescheduleId ? t("Envoyer mes nouvelles disponibilités") : t(requiredDays === 1 ? "Envoyer mon choix" : "Envoyer mes {n} choix", { n: requiredDays })}
+          {ready && <ArrowRight size={17} aria-hidden="true" />}
+        </button>
+        <Link href={rescheduleId ? `/mon-logement/visites/${rescheduleId}` : `/logements/${slug}`} className="vr-cta outline">{t(rescheduleId ? "Retour à ma visite" : "Retour au logement")}</Link>
+      </footer>
     </>
   );
 }

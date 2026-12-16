@@ -1,6 +1,6 @@
 export type ListingType = "s0" | "s1" | "s2" | "s3" | "private_room" | "private_foyer" | "other";
 export type ListingGender = "girls" | "boys" | "all";
-export type FeatureKind = "nearby" | "equipment" | "condition" | "highlight";
+export type FeatureKind = "nearby" | "equipment" | "trust" | "condition" | "highlight";
 
 // Item managed in the backoffice ("Caractéristiques") and turned on for this listing.
 // value: minutes for "nearby", text for "condition", optional detail for "equipment", empty for "highlight".
@@ -49,5 +49,7 @@ export type Listing = {
   landlordVerified: boolean;
   confidenceScore: number | null;
   photos: ListingPhoto[];
+  // Presentation video sent from the backoffice (migration 202612160005), shown with the photos.
+  videoUrl?: string | null;
   features: ListingFeature[];
 };

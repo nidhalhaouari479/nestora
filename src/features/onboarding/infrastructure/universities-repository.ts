@@ -1,3 +1,4 @@
+import { lightImage } from "@/shared/application/light-image";
 import { getSupabaseServerClient } from "@/shared/infrastructure/supabase/server-client";
 import type { University } from "../domain/university";
 import { UNIVERSITIES } from "../application/universities";
@@ -27,7 +28,7 @@ export async function getUniversities(): Promise<University[]> {
     name: row.name,
     shortName: row.short_name || row.name,
     areas: row.areas ?? [],
-    image: row.image_url || "/images/tunis.png",
+    image: lightImage(row.image_url || "/images/tunis.jpg"),
     imagePosition: row.image_position || "center",
     partner: row.is_partner && row.partner_discount_pct && row.partner_discount_months
       ? { discountPct: Number(row.partner_discount_pct), discountMonths: Number(row.partner_discount_months) }

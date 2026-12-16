@@ -43,10 +43,12 @@
 
 /* ── Bottom navigation ────────────────────────────────── */
 .bottom-nav { position: sticky; bottom: 0; z-index: 30; padding: 26px 12px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 0, transparent 30px, var(--background) 30px); pointer-events: none; }
-.bottom-nav-bar { --nav-surface: #fffdf9; position: relative; display: grid; grid-template-columns: repeat(var(--nav-count), 1fr); height: 64px; border-radius: 22px; background: var(--nav-surface); filter: drop-shadow(0 6px 18px #1c29311f) drop-shadow(0 1px 2px #1c293114); pointer-events: auto; }
+.bottom-nav-bar { --nav-surface: #fffdf9; position: relative; display: grid; grid-template-columns: repeat(var(--nav-count), 1fr); height: 64px; border-radius: 22px; background: var(--nav-surface); box-shadow: 0 6px 18px #1c29311f, 0 1px 2px #1c293114; pointer-events: auto; }
 .bottom-nav-indicator { position: absolute; top: 0; left: 0; width: calc(100% / var(--nav-count)); height: 100%; transform: translateX(calc(100% * var(--nav-index))); transition: transform 420ms cubic-bezier(.34, 1.36, .5, 1); pointer-events: none; }
 /* Bosse arrondie qui sort de la barre, raccordée par deux congés concaves */
-.bottom-nav-bump { position: absolute; top: -24px; left: 50%; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: var(--nav-surface); }
+.bottom-nav-bump { position: absolute; top: -24px; left: 50%; width: 66px; height: 66px; margin-left: -33px; border-radius: 50%; background: var(--nav-surface); box-shadow: 0 -2px 12px #1c293114; clip-path: inset(-20px -20px 42px -20px); }
+/* Sticky bar: its own compositor layer, and box-shadow rather than filter: a filtered sticky element repainted badly while scrolling on Android. */
+.bottom-nav { transform: translateZ(0); }
 .bottom-nav-bump::before, .bottom-nav-bump::after { content: ''; position: absolute; top: 8px; width: 16px; height: 16px; }
 .bottom-nav-bump::before { left: -3px; background: radial-gradient(circle at 0 0, transparent 15.5px, var(--nav-surface) 16px); }
 .bottom-nav-bump::after { right: -3px; background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--nav-surface) 16px); }
@@ -96,7 +98,7 @@
 .bell-button { position: relative; z-index: 1; display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: #fffefa; color: #01274d; box-shadow: 0 6px 18px #102e4b26; }
 .avatar { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -1px; border-radius: 50%; background: #fde4dc; color: #ef765c; font-size: 14px; font-weight: 800; }
 .home-hero { position: relative; margin-top: 12px; padding-bottom: 26px; }
-.home-hero-photo { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; height: 260px; padding: 0 16px 50px; border-radius: 26px; overflow: hidden; color: #fff; background: linear-gradient(180deg, #001c3800 30%, #001c389e 100%), url('/images/welcome.png') center 32% / cover; }
+.home-hero-photo { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; height: 260px; padding: 0 16px 50px; border-radius: 26px; overflow: hidden; color: #fff; background: linear-gradient(180deg, #001c3800 30%, #001c389e 100%), url('/images/welcome.jpg') center 32% / cover; }
 .home-hero-photo .badge-dark { align-self: flex-start; }
 .home-hero-photo h1 { margin: 0; font-size: 22px; line-height: 1.28; font-weight: 800; }
 .search-card { position: relative; display: flex; align-items: center; gap: 12px; height: 51px; padding: 0 9px 0 16px; border-radius: 17px; background: var(--surface); box-shadow: var(--shadow-card); color: var(--teal-text); }
@@ -511,7 +513,7 @@
 .dialog-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; padding: 20px; background: #102e4b66; }
 .dialog-center { align-items: center; }
 .dialog-sheet { align-items: flex-end; padding: 0; }
-.dialog-panel { position: relative; width: 100%; max-width: 400px; max-height: calc(100svh - 40px); overflow-y: auto; padding: 26px 22px 22px; border-radius: 26px; background: var(--surface); text-align: center; outline: none; box-shadow: 0 20px 50px #102e4b40; }
+.dialog-panel { position: relative; width: 100%; max-width: 400px; max-height: calc(100svh - 40px); overflow-y: auto; padding: 26px 22px 22px; border-radius: 26px; background: var(--surface); text-align: center; outline: none; box-shadow: 0 20px 50px #102e4b40; color: var(--ad-navy-soft); line-height: 1.45; }
 .dialog-sheet .dialog-panel { max-width: 440px; max-height: 92svh; border-radius: 26px 26px 0 0; text-align: left; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
 .dialog-panel h2 { margin: 0; font-size: 19px; font-weight: 800; }
 .dialog-icon { display: flex; justify-content: center; margin-bottom: 16px; }

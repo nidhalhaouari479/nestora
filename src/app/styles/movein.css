@@ -178,6 +178,14 @@
 .mv-amount-card:not(.warm) .mv-amount-kicker { color: #1b6281; }
 .mv-amount-value { margin-top: 6px; font-size: 32px; font-weight: 900; letter-spacing: -1.4px; line-height: 1.05; color: #8d5107; font-variant-numeric: tabular-nums; }
 .mv-amount-card:not(.warm) .mv-amount-value { color: var(--ad-navy); }
+/* Reservation amount (mockup): warm, centered, gold-brown figure with a small TND. */
+.mv-amount-card.centered { padding: 22px 15px 20px; text-align: center; box-shadow: 0 8px 20px rgba(153, 93, 18, .08); }
+.mv-amount-card.centered .mv-amount-value { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 10px; font-size: 40px; color: #7a4a0c; }
+.mv-amount-card.centered .mv-amount-value small { font-size: 15px; font-weight: 900; letter-spacing: 0; }
+.mv-amount-card.centered p { margin: 6px 0 0; color: #8a6a3a; font-size: 12px; }
+.mv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mv-card-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--ad-blue-tint); color: var(--ad-blue-deep); }
+.mv-card-icon .mv-icon { width: 17px; height: 17px; }
 .mv-amount-breakdown { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
 .mv-amount-breakdown div { padding: 8px; border: 1px solid #efd7ae; border-radius: 10px; background: #fff9f0; }
 .mv-amount-breakdown span { display: block; font-size: 10px; color: #8d6229; }

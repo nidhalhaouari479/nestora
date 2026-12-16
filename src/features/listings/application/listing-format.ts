@@ -30,7 +30,7 @@ export function hasFeature(listing: Listing, kind: FeatureKind, code: string) {
 }
 
 // Price the student pays: the sale price when one is set.
-export function currentPrice(listing: Listing) {
+export function currentPrice(listing: Pick<Listing, "priceTnd" | "salePriceTnd">) {
   return listing.salePriceTnd ?? listing.priceTnd;
 }
 

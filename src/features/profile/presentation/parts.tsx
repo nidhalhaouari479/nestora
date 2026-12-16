@@ -143,7 +143,7 @@ export function SignedOut({ text }: { text: string }) {
       <div className="profile-avatar" aria-hidden="true"><span>AD</span></div>
       <h2>{t("Vous n’êtes pas connecté")}</h2>
       <p>{text}</p>
-      <Link href="/auth" className="profile-btn is-primary">{t("Se connecter")}</Link>
+      <Link href="/auth/login" className="profile-btn is-primary">{t("Se connecter")}</Link>
     </div>
   );
 }

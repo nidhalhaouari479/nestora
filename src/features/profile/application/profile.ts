@@ -28,16 +28,46 @@ export type University = {
 
 export const CHANNEL_LABELS: Record<StudentProfile["preferred_channel"], string> = { whatsapp: "WhatsApp", sms: "SMS" };
 
-// null = not signed in (or no student profile, e.g. a staff account).
+const PROFILE_COLUMNS = "id, user_id, first_name, last_name, email, phone_country_code, phone_number, gender, preferred_channel, university_id, is_phone_verified, is_email_verified, created_at";
+
+// Staff and client (landlord) accounts never get a student profile: they cannot use the student app.
+export function isStudentAccount(user: { app_metadata?: Record<string, unknown> | null }) {
+  const type = user.app_metadata?.account_type;
+  return type !== "staff" && type !== "landlord";
+}
+
+// null = not signed in. A signed-in student whose profile row is missing (e.g. the signup
+// trigger failed) gets it recreated from the signup details; a staff or client account is
+// signed out of the student app.
 export async function loadProfile(): Promise<StudentProfile | null> {
   const supabase = getSupabaseBrowserClient();
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
-  const { data, error } = await supabase.from("student_profiles")
-    .select("id, user_id, first_name, last_name, email, phone_country_code, phone_number, gender, preferred_channel, university_id, is_phone_verified, is_email_verified, created_at")
-    .eq("user_id", session.user.id).maybeSingle();
+  const { data, error } = await supabase.from("student_profiles").select(PROFILE_COLUMNS).eq("user_id", session.user.id).maybeSingle();
   if (error) throw new Error(error.message);
-  return data as StudentProfile | null;
+  if (data) return data as StudentProfile;
+
+  if (!isStudentAccount(session.user)) {
+    await signOut();
+    return null;
+  }
+  const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
+  const text = (key: string) => (typeof meta[key] === "string" ? (meta[key] as string).trim() : "");
+  const phone = text("phone_number").replace(/\D/g, "") || null;
+  const gender = text("gender");
+  const { data: created, error: createError } = await supabase.from("student_profiles").insert({
+    user_id: session.user.id,
+    email: session.user.email?.toLowerCase() ?? null,
+    first_name: text("first_name"),
+    last_name: text("last_name"),
+    phone_country_code: text("phone_country_code") || "+216",
+    phone_number: phone,
+    gender: gender === "female" || gender === "male" ? gender : null,
+    preferred_channel: "sms",
+    is_email_verified: Boolean(session.user.email_confirmed_at),
+  } as never).select(PROFILE_COLUMNS).maybeSingle();
+  if (createError || !created) throw new Error(createError?.message ?? "profile_missing");
+  return created as StudentProfile;
 }
 
 export async function loadUniversities(): Promise<University[]> {
