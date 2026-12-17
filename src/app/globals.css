@@ -196,3 +196,53 @@ h1, .dc-sig-title, .dc-compact h3, .dc-pd-title, .hz-hero-title, .hz-visit-title
   font-weight: 700;
   letter-spacing: -.01em;
 }
+
+/* ── Installed app (PWA): native feel ─────────────────────────────── */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* No accidental sideways scrolling (clip, unlike hidden, keeps position: sticky working). */
+html, body { overflow-x: clip; }
+button, .bottom-nav, .app-toast, .net-status { -webkit-user-select: none; user-select: none; }
+img { -webkit-user-drag: none; }
+.primary-button, .secondary-button { transition: transform 120ms ease, background-color 160ms ease; }
+.primary-button:active:not(:disabled), .secondary-button:active:not(:disabled) { transform: scale(.98); }
+
+/* Connection pill under the status bar (NetworkStatus). */
+.net-status-region { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%; z-index: 90; transform: translateX(-50%); pointer-events: none; }
+.net-status { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; box-shadow: 0 8px 20px rgba(1, 39, 77, .22); animation: app-drop-in 260ms cubic-bezier(.2, .9, .3, 1.15) both; }
+.net-status.is-offline { background: var(--ad-navy); }
+.net-status.is-online { background: #1f7a5c; }
+
+/* « Nouvelle version disponible » toast, above the bottom navigation (ServiceWorkerRegister). */
+.app-toast { position: fixed; bottom: calc(108px + env(safe-area-inset-bottom)); left: 50%; z-index: 80; display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); max-width: 408px; padding: 8px 6px 8px 14px; border-radius: 18px; background: var(--ad-navy); color: #fff; font-size: 13.5px; font-weight: 600; box-shadow: 0 14px 34px rgba(1, 39, 77, .3); transform: translateX(-50%); animation: app-rise-in 280ms cubic-bezier(.2, .9, .3, 1.1) both; }
+.app-toast > span { flex: 1; min-width: 0; }
+.app-toast-action { min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: #fff; color: var(--ad-navy); font-size: 13px; font-weight: 700; }
+.app-toast-close { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: rgba(255, 255, 255, .8); }
+.app-toast :is(button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@keyframes app-drop-in { from { opacity: 0; translate: 0 -10px; } }
+@keyframes app-rise-in { from { opacity: 0; translate: 0 14px; } }
+
+/* Full-screen states: offline, error, page not found (StatusScreen). */
+.status-screen { display: flex; flex-direction: column; min-height: 100svh; padding: calc(22px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); color: var(--ad-navy); background: radial-gradient(120% 55% at 50% 0%, var(--ad-blue-tint) 0%, var(--ad-blue-wash) 45%, #f8f7f3 100%); }
+.status-brand { font-size: 19px; }
+.status-body { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 24px 6px; text-align: center; }
+.status-icon { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 22px; border-radius: 50%; background: #fffefa; color: var(--ad-navy-soft); box-shadow: 0 12px 28px rgba(23, 70, 109, .12); }
+.status-body h1 { margin: 0 0 10px; font-size: 28px; line-height: 1.15; }
+.status-body p { max-width: 300px; margin: 0; color: var(--ad-text-secondary); font-size: 15px; line-height: 1.5; }
+.status-actions { display: grid; gap: 10px; }
+
+/* Screen transitions (PageTransition): the old screen fades out, the new one rises in. The bottom
+   navigation keeps its place so only the content moves. */
+.bottom-nav { view-transition-name: bottom-nav; }
+::view-transition-old(.page-exit) { animation: page-fade-out 140ms ease-in both; }
+::view-transition-new(.page-enter) { animation: page-fade-in 240ms cubic-bezier(.2, .8, .2, 1) 60ms both; }
+::view-transition-group(bottom-nav) { z-index: 10; animation: none; }
+::view-transition-old(bottom-nav) { display: none; }
+::view-transition-new(bottom-nav) { animation: none; }
+@keyframes page-fade-out { to { opacity: 0; } }
+@keyframes page-fade-in { from { opacity: 0; translate: 0 10px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .net-status, .app-toast { animation: none; }
+  .primary-button:active:not(:disabled), .secondary-button:active:not(:disabled) { transform: none; }
+}

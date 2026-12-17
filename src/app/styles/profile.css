@@ -381,4 +381,5 @@
 
 /* ── Notification centre header ───────────────────────────────── */
 .profile-page .nt-toolbar { flex-wrap: wrap; }
-.nt-prefs { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.nt-group + .nt-group { margin-top: 20px; }
+.nt-group-title { margin: 0 0 10px; color: var(--ad-navy); font-size: 16px; font-weight: 800; letter-spacing: -.01em; }

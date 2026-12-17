@@ -11,8 +11,6 @@
 .hz-hub-head { margin-bottom: 17px; }
 .hz-hub-top { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 10px; }
 .hz-hub-brand { display: flex; align-items: center; gap: 6px; color: var(--ad-navy); font-size: 18px; }
-.hz-hub-actions { display: flex; gap: 8px; }
-.hz-hub-actions a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fffefa; color: var(--ad-navy); box-shadow: 0 3px 10px rgba(23, 70, 109, .08); }
 .hz-hub-head h1 { margin: 9px 0 5px; color: var(--ad-navy); font-family: var(--ad-font-signature); font-size: 33px; font-weight: 700; line-height: 1.05; letter-spacing: -.05em; }
 
 .hz-hero { position: relative; display: block; height: 179px; overflow: hidden; isolation: isolate; border: 1px solid rgba(255, 255, 255, .68); border-radius: 23px; color: #fff; background: var(--ad-navy-soft); box-shadow: 0 17px 30px rgba(4, 41, 63, .2); text-decoration: none; }

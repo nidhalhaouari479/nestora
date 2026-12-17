@@ -132,6 +132,12 @@ export function useUnreadNotifications() {
   return count;
 }
 
+// True when the notification was created today (Tunis time): splits the list into "Aujourd’hui" / "Plus tôt".
+export function isToday(iso: string, now = new Date()) {
+  const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(date);
+  return day(new Date(iso)) === day(now);
+}
+
 // "Aujourd’hui · 10:42", "Hier", "2 oct." (Tunis time).
 export function formatWhen(iso: string, t: (fr: string, vars?: Record<string, string | number>) => string = (fr, vars) => fr.replace(/\{(\w+)\}/g, (_, key: string) => String(vars?.[key] ?? ""))) {
   const zone = "Africa/Tunis";

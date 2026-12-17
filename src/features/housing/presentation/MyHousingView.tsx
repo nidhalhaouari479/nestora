@@ -2,9 +2,11 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Bell, CalendarDays, ChevronRight, Hourglass, House, Layers, UserRound, WalletCards } from "lucide-react";
+import { CalendarDays, ChevronRight, Hourglass, House, Layers, WalletCards } from "lucide-react";
 import { useRemaining } from "@/features/holds/application/holds";
+import { NotificationBell } from "@/features/notifications/presentation/NotificationBell";
 import { Wordmark } from "@/shared/presentation/components/BrandMark";
+import { LanguageButton } from "@/shared/presentation/components/LanguageButton";
 import { useIntlLocale, useT } from "@/shared/i18n/client";
 import { isActiveVisit, visitTime, type MyHold, type MyHousing, type MyVisit } from "../application/my-housing";
 import { longDay } from "../application/visit-format";
@@ -158,10 +160,11 @@ export function MyHousingView() {
       <header className="hz-hub-head">
         <div className="hz-hub-top">
           <span className="hz-hub-brand"><House size={19} aria-hidden="true" /><Wordmark /></span>
-          <span className="hz-hub-actions">
-            <Link href="/notifications" aria-label={t("Notifications")}><Bell size={19} aria-hidden="true" /></Link>
-            <Link href="/profil" aria-label={t("Profil")}><UserRound size={19} aria-hidden="true" /></Link>
-          </span>
+          {/* Same actions as the Accueil header: language pill + notification bell (with unread badge). */}
+          <div className="dc-top-actions">
+            <LanguageButton />
+            <NotificationBell />
+          </div>
         </div>
         <h1>{t("Mon logement")}</h1>
       </header>

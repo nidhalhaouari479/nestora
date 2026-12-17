@@ -264,6 +264,7 @@ export const PAIRS: [string, string, string][] = [
   ["{n} nouvelle", "{n} new", "{n} جديد"],
   ["Aujourd’hui · {time}", "Today · {time}", "اليوم · {time}"],
   ["Hier · {time}", "Yesterday · {time}", "أمس · {time}"],
+  ["Plus tôt", "Earlier", "سابقاً"],
   ["Demande de visite", "Visit request", "طلب زيارة"],
   ["Visite confirmée", "Visit confirmed", "تم تأكيد الزيارة"],
   ["Visite annulée", "Visit cancelled", "تم إلغاء الزيارة"],

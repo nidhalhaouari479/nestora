@@ -7,10 +7,10 @@ import { useT } from "@/shared/i18n/client";
 import { SubHead } from "@/features/profile/presentation/parts";
 import {
   AlarmClock, Ban, BadgeCheck, Bell, CalendarCheck, CalendarDays, CalendarX, CheckCheck, Clock3, FileText, Flag, House,
-  KeyRound, Loader2, Lock, Mail, Megaphone, Phone, Settings2, WalletCards, XCircle, type LucideIcon,
+  KeyRound, Loader2, Lock, Mail, Megaphone, Phone, WalletCards, XCircle, type LucideIcon,
 } from "lucide-react";
 import {
-  NOTIFICATION_CATEGORIES, formatWhen, loadNotifications, markNotificationsRead, typeInfo,
+  NOTIFICATION_CATEGORIES, formatWhen, isToday, loadNotifications, markNotificationsRead, typeInfo,
   type AppNotification, type NotificationCategory, type NotificationIcon,
 } from "../application/notifications";
 
@@ -67,6 +67,17 @@ export function NotificationsView() {
     return category === "all" ? state.items : state.items.filter((item) => typeInfo(item.type).category === category);
   }, [state, category]);
 
+  // "Aujourd’hui" then "Plus tôt" (empty groups are hidden).
+  const groups = useMemo(() => {
+    const now = new Date();
+    const today = visible.filter((item) => isToday(item.created_at, now));
+    const earlier = visible.filter((item) => !isToday(item.created_at, now));
+    return [
+      { id: "today", label: "Aujourd’hui", items: today },
+      { id: "earlier", label: "Plus tôt", items: earlier },
+    ].filter((group) => group.items.length > 0);
+  }, [visible]);
+
   const counts = useMemo(() => {
     const result: Partial<Record<NotificationCategory, number>> = {};
     if (state.status === "ready") for (const item of state.items) result[typeInfo(item.type).category] = (result[typeInfo(item.type).category] ?? 0) + 1;
@@ -111,7 +122,6 @@ export function NotificationsView() {
       <div className="nt-toolbar">
         <span className="mh-badge tone-blue">{t(state.unread > 1 ? "{n} nouvelles" : "{n} nouvelle", { n: state.unread })}</span>
         {state.unread > 0 && <button type="button" className="text-button nt-mark-all" onClick={markAll}><CheckCheck size={16} aria-hidden="true" />{t("Tout marquer comme lu")}</button>}
-        <Link href="/profil/notifications" className="text-button nt-prefs"><Settings2 size={16} aria-hidden="true" />{t("Préférences")}</Link>
       </div>
 
       {state.items.length > 0 && (
@@ -131,7 +141,12 @@ export function NotificationsView() {
           <p>{t("Vous serez prévenu ici à chaque étape : visites, options 24 h, paiements, dossier et sécurité du compte.")}</p>
         </section>
       ) : (
-        <ul className="nt-list">{visible.map((item) => <NotificationCard key={item.id} item={item} onOpen={open} />)}</ul>
+        groups.map((group) => (
+          <section key={group.id} className="nt-group" aria-labelledby={`nt-group-${group.id}`}>
+            <h2 id={`nt-group-${group.id}`} className="nt-group-title">{t(group.label)}</h2>
+            <ul className="nt-list">{group.items.map((item) => <NotificationCard key={item.id} item={item} onOpen={open} />)}</ul>
+          </section>
+        ))
       )}
     </div>
   );
