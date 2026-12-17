@@ -25,6 +25,7 @@ export const PAIRS: [string, string, string][] = [
   ["Notifications activées", "Notifications turned on", "تم تفعيل الإشعارات"],
   ["Vous serez prévenu sur ce téléphone à chaque étape importante.", "You will be alerted on this phone at every important step.", "ستتلقى تنبيهاً على هذا الهاتف في كل مرحلة مهمة."],
   ["Les notifications push sont indisponibles pour le moment.", "Push notifications are unavailable right now.", "الإشعارات الفورية غير متاحة حالياً."],
+  ["Le service de notifications de ce téléphone ne répond pas. Vérifiez la connexion et les services Google, puis réessayez.", "This phone’s notification service is not responding. Check the connection and Google services, then try again.", "خدمة الإشعارات في هذا الهاتف لا تستجيب. تحقّق من الاتصال وخدمات Google ثم أعد المحاولة."],
   ["Connectez-vous pour activer les notifications.", "Sign in to turn on notifications.", "سجّل الدخول لتفعيل الإشعارات."],
   ["Notifications sur ce téléphone", "Notifications on this phone", "الإشعارات على هذا الهاتف"],
   ["Activées sur cet appareil, même quand l’application est fermée.", "On for this device, even when the app is closed.", "مفعّلة على هذا الجهاز حتى عند إغلاق التطبيق."],

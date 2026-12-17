@@ -44,6 +44,24 @@ async function hasSession() {
   return !!session;
 }
 
+// Existing subscription, else a new one. The browser's push service (Google FCM on Android Chrome) sometimes
+// refuses the first registration (« push service error »): drop any stale subscription and retry once.
+async function createSubscription(reg: ServiceWorkerRegistration) {
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) return existing;
+  const options = { userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) };
+  try {
+    return await reg.pushManager.subscribe(options);
+  } catch {
+    await new Promise((resolve) => window.setTimeout(resolve, 1200));
+    try {
+      return await reg.pushManager.subscribe(options);
+    } catch {
+      throw new Error("Le service de notifications de ce téléphone ne répond pas. Vérifiez la connexion et les services Google, puis réessayez.");
+    }
+  }
+}
+
 async function save(subscription: PushSubscription) {
   const json = subscription.toJSON();
   const { error } = await getSupabaseBrowserClient().rpc("push_subscribe", {
@@ -62,9 +80,7 @@ export async function subscribeUser(): Promise<PushState> {
   if (!(await hasSession())) throw new Error("Connectez-vous pour activer les notifications.");
   const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
   if (permission !== "granted") return permission === "denied" ? "denied" : "default";
-  const subscription = (await reg.pushManager.getSubscription())
-    ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) }));
-  await save(subscription);
+  await save(await createSubscription(reg));
   return "on";
 }
 
@@ -85,7 +101,5 @@ export async function unsubscribeUser(): Promise<PushState> {
 export async function syncPushSubscription() {
   const reg = await registration();
   if (!reg || Notification.permission !== "granted" || !(await hasSession())) return;
-  const subscription = (await reg.pushManager.getSubscription())
-    ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) }));
-  await save(subscription);
+  await save(await createSubscription(reg));
 }
