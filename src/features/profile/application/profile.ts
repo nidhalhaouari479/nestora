@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabaseBrowserClient } from "@/shared/infrastructure/supabase/browser-client";
+import { unsubscribeUser } from "@/features/notifications/application/push";
 import type { Gender } from "@/features/auth/application/credentials";
 import { invalidateVerificationBadge } from "@/features/verification/application/verification";
 
@@ -108,6 +109,8 @@ export async function loadSuspension(): Promise<string | null> {
 }
 
 export async function signOut() {
+  // Before signing out (the session is needed): this phone must not receive this account's pushes anymore.
+  await unsubscribeUser().catch(() => undefined);
   await getSupabaseBrowserClient().auth.signOut();
   invalidateVerificationBadge();
 }

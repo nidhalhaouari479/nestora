@@ -10,9 +10,12 @@
  *
  * Updates: a new worker waits until the app asks it to take over (the « Mettre à jour » toast posts
  * SKIP_WAITING), then the page reloads once, so a running session never mixes two versions.
+ * Push: the server (/api/push/send) sends { title, body, url, tag }; the « push » listener shows it and a tap
+ * opens its page in the app.
+ *
  * Bump VERSION whenever this file's logic or the precache list changes.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const SHELL_CACHE = `almadwell-shell-${VERSION}`;
 const STATIC_CACHE = `almadwell-static-${VERSION}`;
 const ASSET_CACHE = `almadwell-assets-${VERSION}`;
@@ -23,6 +26,7 @@ const PRECACHE = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/badge-96.png",
   "/brand/almadwell-mark.png",
   "/brand/almadwell-logo.png",
 ];
@@ -55,6 +59,50 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+});
+
+// ── Push notifications ───────────────────────────────────────────────
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil((async () => {
+    await self.registration.showNotification(data.title || "AlmaDwell", {
+      body: data.body || "",
+      icon: "/icons/icon-192.png",
+      // Small monochrome icon in the Android status bar.
+      badge: "/icons/badge-96.png",
+      // Same notification id = replaced, never shown twice.
+      tag: data.tag,
+      data: { url: data.url || "/notifications" },
+      vibrate: [80, 40, 80],
+    });
+    // Open windows refresh the bell badge and the notification list right away.
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) client.postMessage({ type: "PUSH_RECEIVED" });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/notifications", self.location.origin);
+  // Internal pages only.
+  const href = url.origin === self.location.origin ? url.href : new URL("/notifications", self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    // Reuse the open app window: go to the page first, then bring it to the front.
+    // navigate() fails for a window this worker does not control yet: open a new one instead.
+    const target = open ? await open.navigate(href).catch(() => null) : null;
+    if (target) {
+      await target.focus().catch(() => undefined);
+      return;
+    }
+    await self.clients.openWindow(href);
+  })());
 });
 
 self.addEventListener("fetch", (event) => {

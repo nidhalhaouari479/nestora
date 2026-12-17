@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic, Instrument_Sans, Source_Serif_4 } from "next/font/google";
 import { ServiceWorkerRegister } from "@/shared/presentation/components/ServiceWorkerRegister";
 import { NetworkStatus } from "@/shared/presentation/components/NetworkStatus";
+import { InstallPrompt } from "@/shared/presentation/components/InstallPrompt";
+import { PushPrompt } from "@/features/notifications/presentation/PushPrompt";
 import { APP_THEME } from "@/shared/presentation/app-theme";
 import { LocaleProvider } from "@/shared/i18n/client";
 import { dirOf } from "@/shared/i18n/locale";
@@ -59,6 +61,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           <NetworkStatus />
           <ServiceWorkerRegister />
+          <InstallPrompt />
+          <PushPrompt />
         </LocaleProvider>
       </body>
     </html>

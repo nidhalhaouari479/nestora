@@ -246,3 +246,13 @@ img { -webkit-user-drag: none; }
   .net-status, .app-toast { animation: none; }
   .primary-button:active:not(:disabled), .secondary-button:active:not(:disabled) { transform: none; }
 }
+
+/* Install and notification prompts (InstallPrompt, PushPrompt, PushToggle), in the shared Dialog sheet. */
+.install-icon { display: block; width: 64px; height: 64px; border-radius: 18px; box-shadow: 0 8px 20px rgba(23, 70, 109, .16); }
+.push-prompt-icon { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: var(--ad-blue-wash); color: var(--ad-navy-soft); }
+.dialog-sheet .dialog-panel:has(.install-icon, .push-prompt-icon) { text-align: center; }
+.dialog-panel .install-later { margin-top: 10px; }
+.install-steps { display: grid; gap: 10px; margin: 18px 0 4px; padding: 0; list-style: none; text-align: start; }
+.install-steps li { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 14px; background: var(--ad-blue-faint); color: var(--ad-navy); font-size: 14px; font-weight: 600; }
+.install-steps li > span { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #fff; color: var(--ad-blue-action, #17466d); box-shadow: 0 2px 6px rgba(23, 70, 109, .1); }
+.push-prompt-error, .push-toggle-error { color: #c2412d !important; }

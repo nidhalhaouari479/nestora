@@ -110,6 +110,45 @@ airplane mode shows the « Pas de connexion internet » pill and the offline pag
   Play policy requirement. Regenerate with PWABuilder using the **same keystore** and a higher version code.
 - Never change the manifest `id`, `start_url` or `scope` casually: Android uses them to recognise the installed app.
 
+## Push notifications
+
+Students receive their notifications on the phone, even when the app is closed.
+
+**How it works**
+
+1. Website visitors see « Installez l'application AlmaDwell » (Android: native install dialog; iPhone Safari:
+   Share → Sur l'écran d'accueil steps). At most once a week after « Plus tard » (`InstallPrompt`).
+2. In the installed app, a signed-in student is asked « Activez les notifications » (`PushPrompt`, at most every
+   3 days after « Plus tard »). The same switch is in Profil → Notifications (`PushToggle`).
+3. Subscribe / unsubscribe (`features/notifications/application/push.ts`) saves the device in
+   `push_subscriptions` through the RPCs `push_subscribe` / `push_unsubscribe`. Sign-out unsubscribes the device.
+4. Every new row in `notifications` (existing triggers) calls `/api/push/send` through `pg_net`. The route sends
+   the push with `web-push` and removes subscriptions the browser dropped (404/410).
+5. The service worker's `push` listener shows it; a tap opens the notification's page in the app.
+
+Pushes follow the preferences: visits and options only with « Suivi de mon logement », announcements only
+with « Actualités »; account, payment, rent and rental-file messages are always sent.
+
+**Setup (once per environment)**
+
+1. Environment variables (already generated in `.env.local` for local use; copy them to the hosting platform):
+   `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:contact@<domain>`, required by
+   Apple), `PUSH_WEBHOOK_SECRET`. Never change the VAPID keys afterwards: existing subscriptions would stop working.
+2. Apply `supabase/migrations/202612170001_push_notifications.sql` in the Supabase SQL editor.
+3. Point the database at the deployed site (same secret as `PUSH_WEBHOOK_SECRET`):
+
+   ```sql
+   insert into public.push_settings (id, dispatch_url, secret)
+   values (true, 'https://<domain>/api/push/send', '<PUSH_WEBHOOK_SECRET>')
+   on conflict (id) do update set dispatch_url = excluded.dispatch_url, secret = excluded.secret;
+   ```
+
+   The database must reach this URL, so use the deployed HTTPS site (not localhost).
+4. Check: Supabase → `net._http_response` shows the calls (status 200 = sent).
+
+**Platforms**: Android Chrome (website and installed app) and the PWABuilder APK; iPhone only on iOS 16.4+ once the
+app is added to the home screen. Push needs the production build (the service worker is off in `next dev`).
+
 ## Optional additions
 
 - **Manifest screenshots** (`screenshots` with `form_factor: "narrow"`, 1080 × 2400 PNG in `public/screenshots/`)

@@ -10,7 +10,7 @@ import {
   KeyRound, Loader2, Lock, Mail, Megaphone, Phone, WalletCards, XCircle, type LucideIcon,
 } from "lucide-react";
 import {
-  NOTIFICATION_CATEGORIES, formatWhen, isToday, loadNotifications, markNotificationsRead, typeInfo,
+  NOTIFICATION_CATEGORIES, formatWhen, isToday, loadNotifications, markNotificationsRead, onPushReceived, typeInfo,
   type AppNotification, type NotificationCategory, type NotificationIcon,
 } from "../application/notifications";
 
@@ -60,6 +60,8 @@ export function NotificationsView() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
+    // A push received while the list is open appears at once.
+    return onPushReceived(() => void refresh());
   }, [refresh]);
 
   const visible = useMemo(() => {

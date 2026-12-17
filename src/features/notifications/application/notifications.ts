@@ -102,7 +102,15 @@ export async function markNotificationsRead(ids?: string[]) {
   window.dispatchEvent(new Event(NOTIFICATIONS_READ_EVENT));
 }
 
-// Badge on the bell: refreshed on focus and every minute.
+// Calls back when the service worker shows a push (message PUSH_RECEIVED from public/sw.js).
+export function onPushReceived(callback: () => void) {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return () => undefined;
+  const listener = (event: MessageEvent) => { if (event.data?.type === "PUSH_RECEIVED") callback(); };
+  navigator.serviceWorker.addEventListener("message", listener);
+  return () => navigator.serviceWorker.removeEventListener("message", listener);
+}
+
+// Badge on the bell: refreshed on focus, every minute and as soon as a push arrives.
 export function useUnreadNotifications() {
   const [count, setCount] = useState(0);
   useEffect(() => {
@@ -122,8 +130,10 @@ export function useUnreadNotifications() {
     const timer = window.setInterval(refresh, 60_000);
     window.addEventListener("focus", refresh);
     window.addEventListener(NOTIFICATIONS_READ_EVENT, refresh);
+    const stopPush = onPushReceived(refresh);
     return () => {
       alive = false;
+      stopPush();
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
       window.removeEventListener(NOTIFICATIONS_READ_EVENT, refresh);

@@ -10,6 +10,7 @@ import { loadNotificationPreferences, saveNotificationPreferences, type Notifica
 import { useProfileData } from "../application/use-profile";
 import { EmailSheet, PasswordSheet, PhoneSheet } from "./ContactFlows";
 import { FormIntro, FormMessage, LoadError, Loading, MenuRow, Sheet, SignedOut, SubHead } from "./parts";
+import { PushToggle } from "@/features/notifications/presentation/PushToggle";
 
 // Profil V4 sub-pages: sécurité, langue, notifications, parrainage, assistance, FAQ (renderProfileV4).
 
@@ -137,6 +138,7 @@ export function ProfileNotifications() {
       <SubHead title={t("Notifications")} sub={t("Choisissez vos préférences de communication.")} />
       {prefs === "loading" ? <Loading /> : (
         <>
+          <PushToggle />
           <div className="profile-group">
             {rows.map((row) => (
               <label key={row.key} className="profile-menu profile-pref">
